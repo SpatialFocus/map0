@@ -611,7 +611,7 @@ user agent is not a verified bot and tells you nothing about the block list.
 |---|---|---|
 | Pure logic | Vitest (`packages/**/*.test.ts`) | URL building, templates, merge rules, projections, permalink codec |
 | Whole demos | `e2e/verify-demos.mjs` (Playwright) | every demo page renders, key interactions, **console must stay clean** |
-| Built bundle | `e2e/smoke.mjs` (`pnpm smoke`, CI) | element lifecycle, z-order, layer tree, bottom sheet, panel layout for every corner pair, `getTile`/`setFilter` on a PMTiles archive served with Range — network-free |
+| Built bundle | `e2e/smoke.mjs` (`pnpm smoke`, CI) | element lifecycle, z-order, layer tree, bottom sheet, panel layout for every corner pair, `getTile`/`setFilter`/`setFeatureState` on a PMTiles archive served with Range — network-free |
 | Host bundler | `e2e/verify-bundler.mjs` (CI, release) | the packed tarball in a scratch Vite app: `vite build` and dev server draw GeoJSON, so MapLibre's worker came along (§3.1) |
 | Pixels | `e2e/visual.mjs` (`pnpm visual`, CI) | ten UI states against committed screenshots per platform (N9) |
 | Bundle | `scripts/check-size.mjs` | tier sizes, page-tier budget |

@@ -12,14 +12,45 @@ export function fakeMap() {
   /* in style order, bottom first */
   let specs: LayerSpec[] = [];
   const find = (id: string) => specs.find((spec) => spec.id === id);
+  /* like MapLibre: states live with their source and are gone when it is */
+  type Target = { source: string; sourceLayer?: string; id?: string | number };
+  const states = new Map<string, Record<string, Record<string, unknown>>>();
+  const listeners: Array<[type: string, handler: () => void]> = [];
+  const stateOf = ({ source, sourceLayer = "", id }: Target) => {
+    if (!sources.has(source)) throw new Error("Style is not done loading.");
+    if ((sources.get(source) as { type?: string }).type === "vector" && !sourceLayer) throw new Error("sourceLayer missing");
+    const ofSource = states.get(source) ?? {};
+    states.set(source, ofSource);
+    return (ofSource[`${sourceLayer}/${id}`] ??= {});
+  };
   return {
+    setFeatureState: vi.fn((target: Target, state: Record<string, unknown>) => {
+      Object.assign(stateOf(target), state);
+    }),
+    removeFeatureState: vi.fn((target: Target, key: string) => {
+      delete stateOf(target)[key];
+    }),
+    /** the features that carry state: "<source layer>/<id>" → state */
+    featureStates: (source: string) =>
+      Object.fromEntries(Object.entries(states.get(source) ?? {}).filter(([, state]) => Object.keys(state).length > 0)),
+    /** what setStyle() with map0's transformStyle does: same sources, new ones to MapLibre */
+    switchStyle: (during: () => void = () => {}) => {
+      const kept = [...sources];
+      sources.clear();
+      states.clear();
+      during();
+      for (const [id, source] of kept) sources.set(id, source);
+      for (const [type, handler] of listeners) if (type === "style.load") handler();
+    },
     /* like MapLibre: the filter lives on the layer, getFilter hands out a copy */
     setFilter: vi.fn((id: string, filter: unknown) => {
       const spec = find(id);
       if (spec) spec.filter = filter ?? undefined;
     }),
     getFilter: (id: string) => structuredClone(find(id)?.filter),
-    on: vi.fn(),
+    on: vi.fn((type: string, handler: () => void) => {
+      listeners.push([type, handler]);
+    }),
     off: vi.fn(),
     getZoom: () => 5,
     addSource: (id: string, source: unknown) => {
@@ -27,7 +58,10 @@ export function fakeMap() {
       sources.set(id, source);
     },
     getSource: (id: string) => sources.get(id),
-    removeSource: (id: string) => sources.delete(id),
+    removeSource: (id: string) => {
+      states.delete(id);
+      return sources.delete(id);
+    },
     /* like MapLibre: on top, or below the layer named `before` */
     addLayer: (spec: LayerSpec, before?: string) => {
       const at = before === undefined ? -1 : specs.findIndex((other) => other.id === before);

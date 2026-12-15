@@ -518,6 +518,10 @@
         "legend": { "$ref": "#/definitions/legend" },
         "url": { "type": "string", "description": "TileJSON URL, {z}/{x}/{y} tile template, or pmtiles:// URL" },
         "sourceLayer": { "type": "string", "description": "name of the source layer inside the tiles" },
+        "promoteId": {
+          "description": "feature property to use as the feature id, for api.layers.setFeatureState — one name for every source layer, or one per source layer, e.g. { \"parcels\": \"number\" }. Not needed when the tiles carry feature ids",
+          "oneOf": [{ "type": "string" }, { "type": "object", "additionalProperties": { "type": "string" } }]
+        },
         "style": {
           "type": "array",
           "description": "MapLibre style-spec layers — \"source\"/\"source-layer\" are injected by map0",

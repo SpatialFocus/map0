@@ -119,7 +119,16 @@ bottom sheet below). All results also exposed via `map0:featureclick` event for 
   source and its style layers anew, in place. `getTile(id, { zoom, lngLat })` decodes one
   tile of a `vector` layer on the main thread (`@mapbox/vector-tile` + `pbf` in a lazy chunk), a
   PMTiles archive through the instance the map's `pmtiles://` protocol already holds, so header
-  and directories are fetched once for both. Neither is part of the share state.
+  and directories are fetched once for both. `setFeatureState(id, featureId, state, { sourceLayer })`
+  and `removeFeatureState` mark single features without laying out tiles again, which a filter does
+  for every loaded tile; on `vector` layers `promoteId` names the property that is the feature id.
+  MapLibre keeps states with the source and drops them with it, so `FeatureStates`
+  (`feature-states.ts`, one per map) keeps a copy and sets them again on `style.load` after a
+  basemap switch, after a filter replaced a clustered source, and on the map the print renders. It
+  removes states key by key: MapLibre's calls for a whole feature or source miss changes it has not
+  drawn yet, so mark A, clear, mark B within one frame would leave A marked. A call that cannot be
+  carried out answers `false` and says why in an `error` event; an id no loaded feature has is
+  not such a case, because its tile may come later. None of these is part of the share state.
 - **A host page's search** is a property of the element, not of `api`: `viewer.searchProvider`
   takes a function from query and `{ limit, signal, center, lang }` to results, asked by
   `core.search()` in place of the geocoder fetch (coordinate parsing, `minLength` and `limit` stay

@@ -116,6 +116,7 @@ export class VectorAdapter extends SourceAdapter<NormalizedVector> {
     }
     map.addSource(this.srcId, {
       ...source,
+      ...(this.def.promoteId ? { promoteId: this.def.promoteId } : {}),
       ...(this.def.attribution ? { attribution: this.def.attribution } : {}),
     } as never);
 
@@ -140,6 +141,20 @@ export class VectorAdapter extends SourceAdapter<NormalizedVector> {
         this.opacityEntries.push([id, prop, base]);
       }
     });
+  }
+
+  protected override get stateSource(): string {
+    return this.srcId;
+  }
+
+  /** the layer's `sourceLayer`, or the only one its style layers name */
+  protected override stateSourceLayer(requested?: string): string {
+    const only = requested ?? this.def.sourceLayer;
+    if (only !== undefined) return only;
+    const drawn = new Set(this.def.style.map((spec) => (spec as Record<string, unknown>)["source-layer"]));
+    const [name] = drawn;
+    if (drawn.size === 1 && typeof name === "string") return name;
+    throw new Error('the layer draws several source layers — name the one the feature is in: { sourceLayer: "…" }');
   }
 
   protected override autoLegend(): LegendSpec | null {

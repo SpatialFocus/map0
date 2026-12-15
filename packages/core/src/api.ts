@@ -59,13 +59,46 @@ export interface Map0Layers {
    * instead and acts before the clustering, so bubbles and counts follow it.
    * It is evaluated once per feature, on its properties and geometry type:
    * the zoom level and feature state are not available there. The source is
-   * added anew for it, so hover and selection state on its features is lost.
+   * added anew for it: states set with `setFeatureState` are set again, states
+   * set on `api.map` directly are lost.
    *
    * false when the layer is unknown, draws no style layers of its own (wms,
    * wmts, raster, cog), `styleLayer` names none of them, or MapLibre rejects
    * the filter — its reason then goes out as an `error` event.
    */
   setFilter(id: string, filter: LayerFilter | null, options?: LayerFilterOptions): boolean;
+  /**
+   * Set state on one feature, for paint expressions to read
+   * (`["feature-state", "marked"]`) — the fast way to mark the feature under the
+   * pointer: only paint changes, while a filter makes MapLibre lay out every
+   * loaded tile again. Merged into the state the feature has already.
+   *
+   * `featureId` is the feature's own id, or the value of the property
+   * `promoteId` names on the layer; `feature.id` of a rendered feature is
+   * either. Works on `vector` layers and on those drawn from GeoJSON (geojson,
+   * geoparquet, wfs, ogcapi-features).
+   *
+   * The state belongs to the host: it survives a switch of the basemap and is
+   * printed, but it is not part of share links. It can be set before the
+   * feature's tile is loaded — so an id no feature has is not an error.
+   *
+   * false, with the reason as an `error` event, when the layer is unknown (or
+   * still loading), draws images, `featureId` is undefined, or the layer draws
+   * several source layers and `options.sourceLayer` names none.
+   */
+  setFeatureState(
+    id: string,
+    featureId: string | number,
+    state: Record<string, unknown>,
+    options?: FeatureStateOptions,
+  ): boolean;
+  /**
+   * Remove state set with `setFeatureState`: one `key` of a feature, all of a
+   * feature's state, or without `featureId` the state of every feature of the
+   * layer (of one source layer with `options.sourceLayer`). Removing what is not
+   * there is no error. false as for `setFeatureState`.
+   */
+  removeFeatureState(id: string, featureId?: string | number, key?: string, options?: FeatureStateOptions): boolean;
   /**
    * Read one tile of a `vector` layer, decoded: the tile at `query.zoom` that
    * contains `query.lngLat`, typically to read attributes from a finer zoom
@@ -98,6 +131,14 @@ export interface LayerFilterOptions {
    * style layer per geometry type) always stay.
    */
   replace?: boolean;
+}
+
+export interface FeatureStateOptions {
+  /**
+   * the source layer the feature is in, on a `vector` layer (default: the
+   * layer's `sourceLayer`, or the only one its style layers draw)
+   */
+  sourceLayer?: string;
 }
 
 export interface TileQuery {

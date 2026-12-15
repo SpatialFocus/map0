@@ -1,5 +1,12 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
-import type { LayerFilter, LayerFilterOptions, Map0Layers, TileQuery, TileResult } from "./api.js";
+import type {
+  FeatureStateOptions,
+  LayerFilter,
+  LayerFilterOptions,
+  Map0Layers,
+  TileQuery,
+  TileResult,
+} from "./api.js";
 import {
   normalizeSingleLayer,
   type GroupLayerDef,
@@ -75,6 +82,8 @@ export class LayerManager implements Map0Layers {
   constructor(
     private readonly map: MapLibreMap,
     private readonly cfg: NormalizedConfig,
+    /** tell the host why a call did nothing (the `error` event) */
+    private readonly report: (error: { message: string; layerId: string }) => void = () => {},
   ) {
     this.rivals = exclusiveRivals(cfg.toc);
     /* re-evaluate zoom-range hints; only refresh when a layer enters/leaves its range */
@@ -287,6 +296,34 @@ export class LayerManager implements Map0Layers {
      state and not in shared links — the host sets it again from its own state */
   setFilter(id: string, filter: LayerFilter | null, options?: LayerFilterOptions): boolean {
     return this.adapters.get(id)?.setFilter(filter, options) ?? false;
+  }
+
+  /* host state like the filter above; FeatureStates keeps it across basemap switches */
+  setFeatureState(
+    id: string,
+    featureId: string | number,
+    state: Record<string, unknown>,
+    options?: FeatureStateOptions,
+  ): boolean {
+    return this.attempt("setFeatureState", id, (adapter) => adapter.setFeatureState(featureId, state, options));
+  }
+
+  removeFeatureState(id: string, featureId?: string | number, key?: string, options?: FeatureStateOptions): boolean {
+    return this.attempt("removeFeatureState", id, (adapter) => adapter.removeFeatureState(featureId, key, options));
+  }
+
+  /** run a host's call on a layer: false, and the reason reported, when it cannot be done */
+  private attempt(method: string, id: string, run: (adapter: SourceAdapter) => void): boolean {
+    try {
+      const adapter = this.adapters.get(id);
+      if (!adapter) throw new Error("no such layer on the map");
+      run(adapter);
+      return true;
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      this.report({ message: `${method}("${id}"): ${reason}`, layerId: id });
+      return false;
+    }
   }
 
   async getTile(id: string, query: TileQuery): Promise<TileResult | null> {

@@ -353,6 +353,12 @@ export interface VectorLayerDef extends LayerCommon {
   popup?: PopupConfig | false;
   /** short tooltip template shown on hover (F5.4) */
   hover?: { content: string } | false;
+  /**
+   * Feature property to use as the feature id, for `api.layers.setFeatureState`:
+   * one for every source layer, or one each (`{ "<source layer>": "<property>" }`).
+   * Not needed when the tiles carry feature ids of their own.
+   */
+  promoteId?: string | Record<string, string>;
 }
 
 /* ------------------------------- controls ------------------------------- */

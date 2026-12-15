@@ -325,6 +325,7 @@ All [Common layer keys](#common-layer-keys) apply. Specific to this type:
 | `type` | `"vector"` | **required** | layer type |
 | `url` | `string` | **required** | TileJSON URL, {z}/{x}/{y} tile template, or pmtiles:// URL |
 | `sourceLayer` | `string` | — | name of the source layer inside the tiles |
+| `promoteId` | `string` or `{ "…": string }` | — | feature property to use as the feature id, for api.layers.setFeatureState — one name for every source layer, or one per source layer, e.g. { "parcels": "number" }. Not needed when the tiles carry feature ids |
 | `style` | array of [MapLibre style layer](#maplibre-style-layer) | **required** | MapLibre style-spec layers — "source"/"source-layer" are injected by map0 |
 | `popup` | `false` or [`popup`](#popup) | — | popup on feature click — false disables |
 | `hover` | `false` or [`hover`](#hover) | — | short tooltip on hover, e.g. { "content": "{{name}}" } — false disables |

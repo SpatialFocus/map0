@@ -1,6 +1,14 @@
 import type { Map as MapLibreMap, LngLat, MapGeoJSONFeature, Point } from "maplibre-gl";
 import type { LegendEntryDef, NormalizedLayer, PopupConfig } from "@map0/schema";
-import type { LayerFilter, LayerFilterOptions, LayerHandle, TileQuery, TileResult } from "../api.js";
+import type {
+  FeatureStateOptions,
+  LayerFilter,
+  LayerFilterOptions,
+  LayerHandle,
+  TileQuery,
+  TileResult,
+} from "../api.js";
+import { FeatureStates, type FeatureId } from "../feature-states.js";
 import { Signal } from "../signals.js";
 
 /** one style layer a host may filter (api.layers.setFilter) */
@@ -110,6 +118,7 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
     }
     for (const id of this.sourceIds) {
       if (map.getSource(id)) map.removeSource(id);
+      FeatureStates.peek(map)?.forget(id);
     }
   }
 
@@ -220,6 +229,41 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
       if (!sameFilter(map.getFilter(layerId), next)) applied = false;
     }
     return applied;
+  }
+
+  /** the source whose features can carry state — null where none are on the map (image layers) */
+  protected get stateSource(): string | null {
+    return null;
+  }
+
+  /** the source layer a feature is in, on tiled sources; throws when only the host can tell */
+  protected stateSourceLayer(_requested?: string): string | undefined {
+    return undefined;
+  }
+
+  private requireStateSource(): string {
+    if (this.stateSource === null) throw new Error(`a "${this.def.type}" layer has no features on the map`);
+    return this.stateSource;
+  }
+
+  /** Map0Layers.setFeatureState has the contract; throws the reason instead of answering false */
+  setFeatureState(featureId: FeatureId, state: Record<string, unknown>, options: FeatureStateOptions = {}): void {
+    const source = this.requireStateSource();
+    /* what a host reads off a rendered feature without one: `feature.id` is undefined */
+    if (featureId === undefined || featureId === null)
+      throw new Error('the feature has no id — "promoteId" on the layer makes one of its properties the id');
+    const sourceLayer = this.stateSourceLayer(options.sourceLayer);
+    FeatureStates.of(this.ctx.map).set({ source, sourceLayer }, featureId, state);
+  }
+
+  /** Map0Layers.removeFeatureState has the contract; throws the reason instead of answering false */
+  removeFeatureState(featureId?: FeatureId, key?: string, options: FeatureStateOptions = {}): void {
+    const source = this.requireStateSource();
+    if (featureId === undefined && key !== undefined) throw new Error("removing a single key needs a feature id");
+    /* the whole layer means all of its source layers, not the default one */
+    const everywhere = featureId === undefined && options.sourceLayer === undefined;
+    const sourceLayer = everywhere ? undefined : this.stateSourceLayer(options.sourceLayer);
+    FeatureStates.peek(this.ctx.map)?.remove({ source, sourceLayer }, featureId, key);
   }
 
   /** Whether a rendered hit is a generated cluster belonging to this adapter. */

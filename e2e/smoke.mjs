@@ -74,9 +74,10 @@ const SRC_CONFIG = {
 
 const INVALID_CONFIG = { version: 1, basemaps: [{ type: "wms", url: "https://e.org/x" }] };
 
-/* A PMTiles archive for the host API (getTile, setFilter), served with HTTP
-   Range like any static host: at every zoom up to 14 the tile around PARCEL_AT
-   holds parcel 17 over the whole tile; at 14 also parcel 23 in one corner. */
+/* A PMTiles archive for the host API (getTile, setFilter, setFeatureState), served
+   with HTTP Range like any static host: at every zoom up to 14 the tile around
+   PARCEL_AT holds parcel 17 over the whole tile; at 14 also parcel 23 in one corner.
+   `key` is for promoteId: nothing like the ids the features have in the tile. */
 const PARCEL_AT = [16.358642578125, 48.20270976533689];
 const tileOf = ([lng, lat], z) => {
   const n = 2 ** z;
@@ -86,8 +87,8 @@ const tileOf = ([lng, lat], z) => {
 const ARCHIVE = writePmtiles(
   Object.fromEntries(
     Array.from({ length: 15 }, (_, z) => {
-      const parcels = [{ id: 17, type: 3, properties: { number: 17 }, rings: wholeTile() }];
-      if (z === 14) parcels.push({ id: 23, type: 3, properties: { number: 23 }, rings: [[[0, 0], [512, 0], [512, 512], [0, 512]]] });
+      const parcels = [{ id: 17, type: 3, properties: { number: 17, key: "P17" }, rings: wholeTile() }];
+      if (z === 14) parcels.push({ id: 23, type: 3, properties: { number: 23, key: "P23" }, rings: [[[0, 0], [512, 0], [512, 512], [0, 512]]] });
       return [`${z}/${tileOf(PARCEL_AT, z).join("/")}`, encodeMvt([{ name: "parcels", features: parcels }])];
     }),
   ),
@@ -273,6 +274,166 @@ const ready = (page) =>
     },
     { timeout: 60_000 },
   );
+
+/**
+ * Feature state through `api.layers` (issue 21) on a PMTiles layer whose ids come
+ * from `promoteId`: parcels are blue, and red while their state says `marked`.
+ */
+async function featureState(ctx) {
+  const noise = [];
+  const page = await ctx.newPage();
+  watchConsole(page, noise);
+  await page.goto(`${BASE}/smoke.html`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => !!document.querySelector("map0-viewer")?.api);
+  await page.evaluate(() => {
+    document.querySelector("map0-viewer").config = {
+      version: 1,
+      map: { center: [16.353, 48.206], zoom: 14 }, // parcel 23 sits in the north-west corner of the tile
+      basemaps: [{ type: "empty", id: "one", title: "One" }, { type: "empty", id: "two", title: "Two" }],
+      controls: { layerSwitcher: false }, search: { enabled: false }, permalink: false,
+      layers: [{
+        id: "parcels", type: "vector", title: "Parcels", sourceLayer: "parcels", promoteId: "key", popup: false,
+        url: `pmtiles://${location.origin}/tiles/parcels.pmtiles`,
+        style: [{ type: "fill", paint: {
+          "fill-antialias": false,
+          "fill-color": ["case", ["boolean", ["feature-state", "marked"], false], "#ff0000", "#0000ff"],
+        } }],
+      }],
+    };
+  });
+  await page.waitForFunction(() => {
+    const api = document.querySelector("map0-viewer")?.api;
+    return api?.config.layers[0]?.promoteId === "key" && api.map.loaded() && api.layers.state.value[0]?.status === "ready";
+  }, null, { timeout: 30_000 });
+  await page.evaluate(() => {
+    const { api } = document.querySelector("map0-viewer");
+    const at = { P17: [16.358642578125, 48.20270976533689], P23: [16.34903, 48.20893] };
+    /* tiles MapLibre has laid out (again) since the last look */
+    let tiles = 0;
+    api.map.on("data", (e) => { if (e.dataType === "source" && e.tile) tiles++; });
+    const read = () => {
+      const gl = api.map.getCanvas();
+      const copy = document.createElement("canvas");
+      [copy.width, copy.height] = [gl.width, gl.height];
+      const pixels = copy.getContext("2d");
+      pixels.drawImage(gl, 0, 0);
+      const ratio = gl.width / gl.clientWidth;
+      return Object.keys(at).filter((key) => {
+        const { x, y } = api.map.project(at[key]);
+        const [r, , b] = pixels.getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data;
+        return r > 200 && b < 50;
+      }).join();
+    };
+    /** the parcels that are red — in the very next frame, or once the map has settled */
+    window.__marked = (event = "render") => new Promise((done) => {
+      const answer = () => { clearTimeout(timer); done(read()); };
+      const timer = setTimeout(answer, 5_000);
+      api.map.once(event, answer);
+      api.map.triggerRepaint();
+    });
+    window.__tiles = () => { const n = tiles; tiles = 0; return n; };
+  });
+
+  const marking = await page.evaluate(async () => {
+    const { layers } = document.querySelector("map0-viewer").api;
+    const before = await window.__marked("idle");
+    window.__tiles();
+    const ok = layers.setFeatureState("parcels", "P17", { marked: true });
+    const nextFrame = await window.__marked();
+    const settled = await window.__marked("idle");
+    return { before, ok, nextFrame, settled, tiles: window.__tiles() };
+  });
+  const requestsBefore = archiveRequests.length;
+  check(
+    "setFeatureState paints a parcel found by its promoteId property in the next frame",
+    marking.before === "" && marking.ok && marking.nextFrame === "P17" && marking.settled === "P17",
+    JSON.stringify(marking),
+  );
+  /* the filter is the counter-check: the same counter sees what a filter costs */
+  const filtered = await page.evaluate(async () => {
+    const { layers } = document.querySelector("map0-viewer").api;
+    layers.setFilter("parcels", ["has", "key"]);
+    await window.__marked("idle");
+    layers.setFilter("parcels", null);
+    await window.__marked("idle");
+    return window.__tiles();
+  });
+  check(
+    "…and no tile is laid out again or requested for it, unlike for a filter",
+    marking.tiles === 0 && filtered > 0 && archiveRequests.length === requestsBefore,
+    `state: ${marking.tiles} tiles, filter: ${filtered} tiles`,
+  );
+
+  /* a pointer crosses two parcels within one frame: clear and mark again before MapLibre draws */
+  const quick = await page.evaluate(async () => {
+    const { layers } = document.querySelector("map0-viewer").api;
+    layers.removeFeatureState("parcels");
+    const cleared = await window.__marked();
+    layers.setFeatureState("parcels", "P17", { marked: true });
+    layers.removeFeatureState("parcels");
+    layers.setFeatureState("parcels", "P23", { marked: true });
+    return { cleared, marked: await window.__marked("idle") };
+  });
+  check(
+    "marking A, clearing and marking B in one frame leaves only B marked",
+    quick.cleared === "" && quick.marked === "P23",
+    JSON.stringify(quick),
+  );
+
+  const switched = await page.evaluate(async () => {
+    const { api } = document.querySelector("map0-viewer");
+    await api.basemaps.switchTo("two");
+    /* setStyle() has been called, the new style is not there yet */
+    const during = { gap: !api.map.getSource("m0s-parcels"), ok: api.layers.setFeatureState("parcels", "P17", { marked: true }) };
+    await new Promise((done) => api.map.once("style.load", done));
+    const both = await window.__marked("idle");
+    api.layers.removeFeatureState("parcels", "P23");
+    api.setBasemap("one");
+    await new Promise((done) => api.map.once("style.load", done));
+    return { during, both, one: await window.__marked("idle") };
+  });
+  check(
+    "feature state survives a basemap switch, also when it is set during one",
+    switched.during.ok && switched.both === "P17,P23" && switched.one === "P17",
+    JSON.stringify(switched),
+  );
+
+  /* the print renders a copy of the map, which starts without any state */
+  const printed = await page.evaluate(async () => {
+    const viewer = document.querySelector("map0-viewer");
+    void viewer.openDialog("print");
+    let dialog;
+    while (!(dialog = viewer.shadowRoot.querySelector("map0-print"))?.core) await new Promise((r) => setTimeout(r, 50));
+    const sheet = await dialog.compose();
+    const { data } = sheet.getContext("2d").getImageData(0, 0, sheet.width, sheet.height);
+    const share = { red: 0, blue: 0 };
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 200 && data[i + 1] < 50 && data[i + 2] < 50) share.red++;
+      if (data[i] < 50 && data[i + 1] < 50 && data[i + 2] > 200) share.blue++;
+    }
+    return share;
+  });
+  check(
+    "…and is printed",
+    printed.red > 10 * printed.blue && printed.blue > 0,
+    JSON.stringify(printed),
+  );
+
+  const quiet = noise.length === 0;
+  const refused = await page.evaluate(() => {
+    const { layers } = document.querySelector("map0-viewer").api;
+    const from = window.__events.length;
+    const answers = [layers.setFeatureState("typo", "P17", { marked: true }), layers.setFeatureState("parcels", undefined, { marked: true })];
+    return { answers, errors: window.__events.slice(from).filter((e) => e.type === "map0:error").map((e) => e.detail) };
+  });
+  check(
+    "setFeatureState answers false for an unknown layer or a feature without an id, and map0:error says why",
+    refused.answers.every((a) => a === false) && refused.errors.length === 2 && /typo/.test(refused.errors[0]) && /promoteId/.test(refused.errors[1]),
+    JSON.stringify(refused),
+  );
+  check("no console errors while setting feature state", quiet, noise.join(" | "));
+  await page.close();
+}
 
 /**
  * A host page's search function (`searchProvider`, see `?hostsearch` in the
@@ -1213,6 +1374,8 @@ try {
   );
   check("no console errors while reading tiles and filtering", hostNoise.length === 0, hostNoise.join(" | "));
   await hostPage.close();
+
+  await featureState(context);
 
   /* A host page's own search (searchProvider): its results in map0's box, its
      value back with map0:search, and every way of emptying the field told

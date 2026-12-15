@@ -119,6 +119,26 @@ passes; such a filter sees a feature's properties and geometry type, not the zoo
 `setFilter` returns `false` when the layer has nothing to filter, `styleLayer` matches none of its
 style layers, or MapLibre rejects the filter.
 
+To mark the feature under the pointer, use feature state instead of a filter. A filter makes
+MapLibre lay out every loaded tile again, which is slow with large tiles; feature state only changes
+paint:
+
+```js
+// config: "promoteId": "number", and in the style layer's paint
+//   "line-opacity": ["case", ["boolean", ["feature-state", "marked"], false], 1, 0]
+viewer.api.layers.setFeatureState("parcels", 17, { marked: true });
+viewer.api.layers.removeFeatureState("parcels", 17, "marked"); // one key
+viewer.api.layers.removeFeatureState("parcels");               // every feature of the layer
+```
+
+The second argument is the feature id: `feature.id` of a rendered feature, or the value of the
+property `promoteId` names. Vector tiles that carry their own feature ids need no `promoteId`. On a
+`vector` layer that draws several source layers, name the one you mean with
+`{ sourceLayer: "parcels" }` as the last argument. The state survives `api.setBasemap` and is
+printed, but it is not part of share links. Both calls return `false` when the layer is unknown or
+has no features on the map (`wms`, `wmts`, `raster`, `cog`), and when the feature id or the source
+layer is missing; `map0:error` carries the reason.
+
 `api.layers.getTile` reads one tile of a `vector` layer, decoded to GeoJSON, for example to read
 attributes from a finer zoom level than the map currently shows:
 
@@ -203,7 +223,8 @@ viewer.addEventListener("map0:ready", (event) => {
 DOM events. `Map0Api` describes the API available through `viewer.api` and `map0:ready`.
 
 - `Map0Layers` describes `api.layers`: layer state, handles, add/remove, visibility, opacity, zoom,
-  filters (`setFilter`) and single vector tiles (`getTile`).
+  filters (`setFilter`), feature state (`setFeatureState`, `removeFeatureState`) and single vector
+  tiles (`getTile`).
 - `LayerHandle` exposes a layer's definition, status, MapLibre IDs and `bounds()`.
 - `Map0Basemaps` describes `api.basemaps`: `current`, `all` and `switchTo`.
 - `Map0Events` describes subscriptions through `api.events.on`.

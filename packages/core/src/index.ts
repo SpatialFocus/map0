@@ -125,6 +125,7 @@ export {
 } from "./permalink.js";
 export { Emitter, Signal, type EventSubscriber, type ReadonlySignal, type Unsubscribe } from "./signals.js";
 export type {
+  FeatureStateOptions,
   LayerFilter,
   LayerFilterOptions,
   LayerHandle,
@@ -284,7 +285,10 @@ async function buildCore(
   /** teardown hooks for everything that outlives a single map event */
   const cleanups: Array<() => void> = [];
   let destroyed = false;
-  const layers = new LayerManager(map, cfg);
+  const layers = new LayerManager(map, cfg, (error) => {
+    console.warn("[map0]", error.message);
+    events.emit("error", error);
+  });
   const highlight = new HighlightManager(map, cfg.theme.primary);
   /** set while measuring: clicks set vertices instead of querying features */
   let interactionLocked = false;

@@ -155,7 +155,7 @@ export const LAYER_KEYS: Record<string, string[]> = {
   cog: [...LAYER_COMMON_KEYS, "url", "color", "hillshade"],
   geojson: [...LAYER_COMMON_KEYS, "data", "style", "cluster", "popup", "hover", "promoteId", "crs"],
   geoparquet: [...LAYER_COMMON_KEYS, "url", "style", "cluster", "popup", "hover", "promoteId", "crs"],
-  vector: [...LAYER_COMMON_KEYS, "url", "sourceLayer", "style", "popup", "hover"],
+  vector: [...LAYER_COMMON_KEYS, "url", "sourceLayer", "style", "popup", "hover", "promoteId"],
 };
 export const POPUP_KEYS = ["title", "content", "fields", "maxWidth"];
 export const FIELD_KEYS = ["key", "label"];
@@ -721,6 +721,7 @@ function validateLayers(
           err(`${p}.style`, 'a "vector" layer needs "style": an array of MapLibre layer objects');
         else validateStyleLayers(layer.style, `${p}.style`, err);
         expectString(layer.sourceLayer, `${p}.sourceLayer`, err);
+        validateTilePromoteId(layer.promoteId, `${p}.promoteId`, err);
         validatePopup(layer.popup, `${p}.popup`, err);
         validateHover(layer.hover, `${p}.hover`, err);
         break;
@@ -749,6 +750,14 @@ function validateStyleLayers(style: unknown[], p: string, err: Err): void {
       err(`${sp}.id`, `style layer id "${s.id}" is used more than once in this layer — api.layers.setFilter filters them together`, "warning");
     names.add(s.id);
   });
+}
+
+/** `promoteId` of a vector layer: a property name, or one per source layer */
+function validateTilePromoteId(promoteId: unknown, p: string, err: Err): void {
+  if (promoteId === undefined || typeof promoteId === "string") return;
+  if (!isObject(promoteId))
+    return err(p, 'promoteId must be a property name, or one per source layer: { "<source layer>": "<property>" }');
+  for (const [sourceLayer, property] of Object.entries(promoteId)) expectString(property, `${p}.${sourceLayer}`, err);
 }
 
 /**

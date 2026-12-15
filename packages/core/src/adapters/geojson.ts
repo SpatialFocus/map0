@@ -10,6 +10,7 @@ import {
   type CrsSource,
 } from "../reproject.js";
 import type { LayerFilter, LayerFilterOptions } from "../api.js";
+import { FeatureStates } from "../feature-states.js";
 import {
   SourceAdapter,
   sameFilter,
@@ -304,7 +305,12 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
       map.addSource(this.srcId, this.sourceSpec() as never);
     }
     for (const { spec, before } of layers) map.addLayer(spec, before);
+    FeatureStates.peek(map)?.applyTo(map, this.srcId); // they went with the old source
     return applied;
+  }
+
+  protected override get stateSource(): string {
+    return this.srcId;
   }
 
   protected override autoLegend(): LegendSpec | null {

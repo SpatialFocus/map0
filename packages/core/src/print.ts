@@ -7,6 +7,7 @@
 import { Map as MaplibreMap } from "maplibre-gl";
 import type { Map as MapLibreMapType } from "maplibre-gl";
 import type { LegendSpec } from "./adapters/types.js";
+import { FeatureStates } from "./feature-states.js";
 
 export interface PrintLegendItem {
   title: string;
@@ -121,6 +122,8 @@ export async function renderMapImage(
     attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true },
   } as never);
+  /* the style does not carry them: what a host marked would be missing on paper */
+  clone.once("style.load", () => FeatureStates.peek(map)?.applyTo(clone));
 
   try {
     await new Promise<void>((resolve) => {

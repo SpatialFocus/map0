@@ -83,6 +83,11 @@ What is left for v1.0 is the accessibility pass and repo governance.
     ids map0 generates (`LayerHandle.layerIds`); combined with the style layer's own filter via
     `"all"` unless `replace`, `null` restores it; on a clustered layer the filter goes on the
     source, before the clustering
+  - **feature state on a layer** (2026-12-15) — `api.layers.setFeatureState(id, featureId, state, { sourceLayer? })`
+    and `removeFeatureState(id, featureId?, key?, { sourceLayer? })` mark features for paint
+    expressions without laying out tiles again; `promoteId` on `vector` layers (a property, or one
+    per source layer). States survive a basemap switch and are printed. ⬜ map0's own hover and
+    selection highlight could use it where a layer has feature ids
   - **an entry a bundler can take in as it is** — map0 pins MapLibre's worker URL in a form bundlers
     follow (`new URL("./maplibre-gl-worker.mjs", import.meta.url)`), so Vite/Nuxt import
     `map0-viewer` without copying `dist/` next to the page; `e2e/verify-bundler.mjs` (CI, release)

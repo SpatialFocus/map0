@@ -18,6 +18,7 @@ export type {
 export type {
   CoreEvents,
   FeatureInfoResult,
+  FeatureStateOptions,
   LayerFilter,
   LayerFilterOptions,
   LayerHandle,

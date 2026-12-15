@@ -210,6 +210,20 @@ describe("validateConfig", () => {
     ]);
   });
 
+  it("accepts promoteId on a vector layer as a name or per source layer", () => {
+    const vector = (promoteId: unknown) => ({
+      ...minimal,
+      layers: [{ type: "vector", id: "a", title: "A", url: "https://e.org/{z}/{x}/{y}.pbf", style: [{ type: "fill" }], promoteId }],
+    });
+    for (const ok of ["number", { parcels: "number", buildings: "code" }]) {
+      const result = validateConfig(vector(ok) as never);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([]);
+    }
+    expect(validateConfig(vector(["number"]) as never).errors.map((e) => e.path)).toEqual(["$.layers[0].promoteId"]);
+    expect(validateConfig(vector({ parcels: 7 }) as never).errors.map((e) => e.path)).toEqual(["$.layers[0].promoteId.parcels"]);
+  });
+
   it("rejects a non-boolean cooperativeGestures", () => {
     const result = validateConfig({
       version: 1,

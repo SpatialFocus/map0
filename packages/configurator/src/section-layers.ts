@@ -660,6 +660,9 @@ function renderTypeFields(h: Host, def: LayerDef, set: Setter): TemplateResult {
       return html`
         ${url(t("layer.tilesUrl"), t("layer.tilesUrlHelp"))}
         ${textFieldLazy({ label: t("layer.sourceLayer"), value: def.sourceLayer, help: t("layer.sourceLayerHelp"), onCommit: (v) => set("sourceLayer", v.trim()) })}
+        ${typeof def.promoteId === "object"
+          ? jsonField(h, t("layer.promoteIdPerSourceLayer"), def.promoteId, (parsed) => set("promoteId", parsed), 3)
+          : textFieldLazy({ label: t("layer.promoteId"), value: def.promoteId, help: t("layer.promoteIdTilesHelp"), onCommit: (v) => set("promoteId", v.trim()) })}
         ${jsonField(h, t("layer.styleLayers"), def.style, (parsed) => Array.isArray(parsed) && set("style", parsed), 8)}
       `;
     case "raster":

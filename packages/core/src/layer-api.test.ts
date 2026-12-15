@@ -2,18 +2,24 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeConfig, type LayerDef } from "@map0/schema";
 import { ensurePmtilesProtocol } from "./adapters/vector.js";
 import { decodeTile, tileAt, tileUrl, tileZoom } from "./adapters/vector-tile.js";
+import { FeatureStates } from "./feature-states.js";
 import { LayerManager } from "./layers.js";
 import { fakeMap } from "./testing/fake-map.js";
 import { encodeMvt, rangeResponse, wholeTile, writePmtiles } from "./testing/vector-tiles.mjs";
 
 async function mounted(layers: LayerDef[]) {
   const map = fakeMap();
-  const manager = new LayerManager(map as never, normalizeConfig({ version: 1, basemaps: [{ type: "empty" }], layers }));
+  const report = vi.fn();
+  const manager = new LayerManager(
+    map as never,
+    normalizeConfig({ version: 1, basemaps: [{ type: "empty" }], layers }),
+    report,
+  );
   await manager.mountAll({ map: map as never, accent: "#123456" });
   /* the filter of every MapLibre layer a map0 layer owns, in style order */
   const filters = (id: string) =>
     manager.all.find((a) => a.def.id === id)!.layerIds.map((l) => map.getFilter(l) ?? null);
-  return { map, manager, filters };
+  return { map, manager, filters, report };
 }
 
 const NOTHING = ["==", ["get", "number"], -1];
@@ -186,6 +192,153 @@ describe("api.layers.setFilter", () => {
     /* MapLibre validates, reports an error event and keeps the old filter */
     map.setFilter.mockImplementation(() => {});
     expect(manager.setFilter("parcels", ["no-such-operator"], { styleLayer: "selected" })).toBe(false);
+  });
+});
+
+describe("api.layers.setFeatureState", () => {
+  const MARKED = { marked: true };
+  const pois: LayerDef = {
+    type: "geojson",
+    id: "pois",
+    title: "POIs",
+    cluster: true,
+    promoteId: "code",
+    data: { type: "FeatureCollection", features: [] },
+  };
+  /* no `sourceLayer` on the layer: its style layers draw two of them */
+  const cadastre: LayerDef = {
+    type: "vector",
+    id: "cadastre",
+    title: "Cadastre",
+    url: "https://tiles.test/cadastre/{z}/{x}/{y}.pbf",
+    promoteId: { parcels: "number", buildings: "code" },
+    style: [
+      { type: "fill", "source-layer": "parcels", paint: { "fill-color": "#ccc" } },
+      { type: "line", "source-layer": "buildings", paint: { "line-color": "#333" } },
+    ],
+  };
+
+  it("hands promoteId to the source, as a name or per source layer", async () => {
+    const { map } = await mounted([{ ...parcels, promoteId: "number" } as LayerDef, cadastre]);
+    expect(map.getSource("m0s-parcels")).toMatchObject({ type: "vector", promoteId: "number" });
+    expect(map.getSource("m0s-cadastre")).toMatchObject({ promoteId: { parcels: "number", buildings: "code" } });
+  });
+
+  it("reaches the layer's source and source layer by the map0 id, and merges", async () => {
+    const { map, manager, report } = await mounted([parcels]);
+    expect(manager.setFeatureState("parcels", 17, MARKED)).toBe(true);
+    expect(manager.setFeatureState("parcels", 17, { visited: 1 })).toBe(true);
+    expect(manager.setFeatureState("parcels", "a", MARKED, { sourceLayer: "labels" })).toBe(true);
+    expect(map.featureStates("m0s-parcels")).toEqual({ "parcels/17": { marked: true, visited: 1 }, "labels/a": MARKED });
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("finds the source layer in the style when the layer names none and draws only one", async () => {
+    const { map, manager } = await mounted([{ ...cadastre, style: [(cadastre as { style: never[] }).style[0]!] } as LayerDef]);
+    expect(manager.setFeatureState("cadastre", 17, MARKED)).toBe(true);
+    expect(map.featureStates("m0s-cadastre")).toEqual({ "parcels/17": MARKED });
+  });
+
+  it("removes a key, a feature, a source layer or everything", async () => {
+    const { map, manager } = await mounted([cadastre]);
+    const on = (sourceLayer: string) => ({ sourceLayer });
+    const fill = () => {
+      manager.setFeatureState("cadastre", 17, { marked: true, hover: true }, on("parcels"));
+      manager.setFeatureState("cadastre", 23, MARKED, on("parcels"));
+      manager.setFeatureState("cadastre", 17, MARKED, on("buildings"));
+    };
+    const left = () => map.featureStates("m0s-cadastre");
+    fill();
+    /* ids are compared as strings, as MapLibre does */
+    expect(manager.removeFeatureState("cadastre", "17", "hover", on("parcels"))).toBe(true);
+    expect(left()).toEqual({ "parcels/17": MARKED, "parcels/23": MARKED, "buildings/17": MARKED });
+    expect(manager.removeFeatureState("cadastre", 17, undefined, on("parcels"))).toBe(true);
+    expect(left()).toEqual({ "parcels/23": MARKED, "buildings/17": MARKED });
+    fill();
+    expect(manager.removeFeatureState("cadastre", undefined, undefined, on("parcels"))).toBe(true);
+    expect(left()).toEqual({ "buildings/17": MARKED });
+    fill();
+    expect(manager.removeFeatureState("cadastre")).toBe(true);
+    expect(left()).toEqual({});
+    /* nothing there any more: not an error, and no work for MapLibre */
+    map.removeFeatureState.mockClear();
+    expect(manager.removeFeatureState("cadastre", 17, undefined, on("parcels"))).toBe(true);
+    expect(manager.removeFeatureState("cadastre")).toBe(true);
+    expect(map.removeFeatureState).not.toHaveBeenCalled();
+  });
+
+  it("sets the states again after a basemap switch, without the removed ones", async () => {
+    const { map, manager } = await mounted([parcels, pois]);
+    manager.setFeatureState("parcels", 17, { marked: true, hover: true });
+    manager.setFeatureState("parcels", 23, MARKED);
+    manager.setFeatureState("pois", "A1", MARKED);
+    manager.removeFeatureState("parcels", 17, "hover");
+    manager.removeFeatureState("parcels", 23);
+    map.switchStyle();
+    expect(map.featureStates("m0s-parcels")).toEqual({ "parcels/17": MARKED });
+    expect(map.featureStates("m0s-pois")).toEqual({ "/A1": MARKED });
+  });
+
+  it("takes calls while the style is being switched — MapLibre itself would throw", async () => {
+    const { map, manager } = await mounted([parcels]);
+    manager.setFeatureState("parcels", 17, MARKED);
+    map.switchStyle(() => {
+      expect(manager.removeFeatureState("parcels", 17)).toBe(true);
+      expect(manager.setFeatureState("parcels", 23, MARKED)).toBe(true);
+    });
+    expect(map.featureStates("m0s-parcels")).toEqual({ "parcels/23": MARKED });
+  });
+
+  it("sets them again when a filter on a clustered layer replaces the source", async () => {
+    const { map, manager } = await mounted([pois]);
+    manager.setFeatureState("pois", "A1", MARKED);
+    expect(manager.setFilter("pois", SELECTED)).toBe(true);
+    expect(map.featureStates("m0s-pois")).toEqual({ "/A1": MARKED });
+  });
+
+  it("puts them on a copy of the map, for printing", async () => {
+    const { map, manager } = await mounted([parcels]);
+    manager.setFeatureState("parcels", 17, MARKED);
+    const copy = fakeMap();
+    copy.addSource("m0s-parcels", map.getSource("m0s-parcels"));
+    FeatureStates.peek(map as never)!.applyTo(copy as never);
+    expect(copy.featureStates("m0s-parcels")).toEqual({ "parcels/17": MARKED });
+  });
+
+  it("forgets the states of a removed layer", async () => {
+    const { map, manager } = await mounted([]);
+    const added = { ...parcels, id: "added" } as never;
+    await manager.addLayer(added);
+    manager.setFeatureState("added", 17, MARKED);
+    manager.removeLayer("added");
+    await manager.addLayer(added);
+    map.switchStyle();
+    expect(map.featureStates("m0s-added")).toEqual({});
+  });
+
+  it("answers false and reports the reason when there is nothing to set it on", async () => {
+    const { map, manager, report } = await mounted([
+      parcels,
+      cadastre,
+      { type: "raster", id: "ortho", title: "Ortho", url: "https://tiles.test/ortho/{z}/{x}/{y}.png" },
+    ]);
+    expect(manager.setFeatureState("nope", 17, MARKED)).toBe(false);
+    expect(manager.setFeatureState("ortho", 17, MARKED)).toBe(false);
+    expect(manager.setFeatureState("cadastre", 17, MARKED)).toBe(false);
+    expect(manager.setFeatureState("parcels", undefined as never, MARKED)).toBe(false);
+    expect(manager.removeFeatureState("ortho")).toBe(false);
+    expect(manager.removeFeatureState("cadastre", 17)).toBe(false);
+    expect(manager.removeFeatureState("parcels", undefined, "marked")).toBe(false);
+    expect(report.mock.calls.map(([e]) => [e.layerId, e.message])).toEqual([
+      ["nope", 'setFeatureState("nope"): no such layer on the map'],
+      ["ortho", 'setFeatureState("ortho"): a "raster" layer has no features on the map'],
+      ["cadastre", expect.stringContaining("several source layers")],
+      ["parcels", expect.stringContaining("promoteId")],
+      ["ortho", 'removeFeatureState("ortho"): a "raster" layer has no features on the map'],
+      ["cadastre", expect.stringContaining("several source layers")],
+      ["parcels", expect.stringContaining("needs a feature id")],
+    ]);
+    expect(map.setFeatureState).not.toHaveBeenCalled();
   });
 });
 
