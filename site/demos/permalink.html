@@ -40,20 +40,19 @@
       <section class="doc">
         <h2 data-i18n="host.h2">Living with the host page</h2>
         <p data-i18n="host.p1">
-          The state is base64url-encoded in a hash parameter, <code>#map0=…</code> by default. Other
-          hash content is preserved. Change the parameter name if it conflicts with your
-          application:
+          With <code>"permalink": true</code>, the state is base64url-encoded in the hash parameter
+          <code>#map0=…</code>. Other hash content is preserved. Change the parameter name if it
+          conflicts with your application:
         </p>
         <pre data-lang="json" data-label="excerpt">
-          { "permalink": { "param": "karte" } }
+          "permalink": { "param": "karte" }
         </pre>
         <p data-i18n="host.multi">
-          When a page embeds several viewers, give each one a distinct <code>permalink.param</code>,
-          such as <code>north</code> and <code>south</code>. If they all use the default, the first
-          viewer to initialize claims <code>map0</code> and later viewers get names such as
-          <code>map0-2</code>. If lazy loading changes their initialization order, a saved link
-          can restore a view in a different map. To check the setup, change just one map, open its
-          share link in a fresh browser session, and bring the other map into view first.
+          When a page embeds several maps, give each one its own <code>permalink.param</code>, such
+          as <code>north</code> and <code>south</code>. Without it, the first map to start takes
+          <code>map0</code> and the next one <code>map0-2</code>. Lazy loading, or one config
+          arriving sooner than another, can change that order, and a share link then restores the
+          view in the wrong map. The browser console shows a warning when two maps use the same name.
         </p>
         <p data-i18n="host.p2">
           Updates are debounced and use <code>history.replaceState</code>, so moving the map does
