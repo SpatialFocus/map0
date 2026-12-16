@@ -4,6 +4,19 @@ Releases of the `map0-viewer` npm package. Generated from the
 [conventional commits](https://www.conventionalcommits.org) by `pnpm release` (release-it) —
 do not edit by hand.
 
+## [0.6.0](https://github.com/SpatialFocus/map0/compare/v0.5.1...v0.6.0) (2026-12-16)
+
+### Features
+
+* **core:** feature state on the layer API, promoteId on vector layers ([55cdc59](https://github.com/SpatialFocus/map0/commit/55cdc591bab8b623213961166e791a8ff1b4033c))
+* **core:** highlight whole features through feature state, hover.highlight ([dc42349](https://github.com/SpatialFocus/map0/commit/dc423493308c79c7439aa1f3cf866434bc0f49b6))
+
+### Bug Fixes
+
+* **core:** keep a layer in error until new data arrives ([5193cb1](https://github.com/SpatialFocus/map0/commit/5193cb19f7b1422b21b64ad7a36e272520046821))
+* **deps:** update bundled runtime dependencies ([505ccc6](https://github.com/SpatialFocus/map0/commit/505ccc65ecce158f164b9aeccd3d0678c9795963))
+* **deps:** update dependency maplibre-gl to ^6.22.0 ([cefb437](https://github.com/SpatialFocus/map0/commit/cefb437506b4c62f1c6637419aa79f7827f5e8a9))
+
 ## [0.5.1](https://github.com/SpatialFocus/map0/compare/v0.5.0...v0.5.1) (2026-11-16)
 
 ### Bug Fixes
