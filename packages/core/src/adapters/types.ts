@@ -239,17 +239,29 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
   /** default status tracking via source events; adapters may override */
   protected trackStatus(): void {
     const sourceIds = new Set(this.sourceIds);
-    const onData = (e: { sourceId?: string; isSourceLoaded?: boolean }) => {
-      if (e.sourceId && sourceIds.has(e.sourceId) && e.isSourceLoaded) {
-        this.status.value = "ready";
-      }
+    /* MapLibre counts a source that failed as loaded, and reports it so whenever its
+       layers are shown or hidden: after an error only new data makes the layer ready */
+    let failed = false;
+    const onData = (e: {
+      sourceId?: string;
+      isSourceLoaded?: boolean;
+      sourceDataType?: string;
+      tile?: { state?: string };
+    }) => {
+      if (!e.sourceId || !sourceIds.has(e.sourceId)) return;
+      /* a raster tile the server does not have (404) comes as data too, with the state "errored" */
+      if (e.sourceDataType === "content" || e.tile?.state === "loaded") failed = false;
+      if (e.isSourceLoaded && !failed) this.status.value = "ready";
     };
     const onError = (e: { sourceId?: string }) => {
       if (e.sourceId && sourceIds.has(e.sourceId)) {
+        failed = true;
         this.status.value = "error";
       }
     };
     this.listen("sourcedata", onData as (e: never) => void);
+    /* the last tile under way may be one MapLibre gives up: a parent it asked for in place of a failed tile */
+    this.listen("sourcedataabort", onData as (e: never) => void);
     this.listen("error", onError as (e: never) => void);
   }
 

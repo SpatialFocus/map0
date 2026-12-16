@@ -25,7 +25,7 @@ export type Map0Events = EventSubscriber<CoreEvents>;
 /** one mounted layer: its normalized definition and the MapLibre ids it owns */
 export interface LayerHandle {
   readonly def: NormalizedLayer;
-  /** "loading" until the source reports data, then "ready" — or "error" */
+  /** "loading" until the source reports data, then "ready" — or "error", until new data arrives */
   readonly status: ReadonlySignal<LayerStatus>;
   readonly sourceIds: readonly string[];
   readonly layerIds: readonly string[];

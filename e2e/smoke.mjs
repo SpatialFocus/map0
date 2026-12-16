@@ -302,6 +302,78 @@ const ready = (page) =>
   );
 
 /**
+ * The status of a layer whose data does not come (F2.5): a failed source stays in
+ * error, whatever MapLibre reports about it; a tiled layer gets over a failed tile.
+ */
+async function layerStatus(ctx) {
+  const page = await ctx.newPage();
+  /* the first tile fails, the others wait until the page has seen that */
+  let tiles = 0;
+  let release;
+  const released = new Promise((done) => { release = done; });
+  const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.route("**/tiles/flaky/**", async (route) => {
+    if (tiles++ === 0) return route.fulfill({ status: 500 });
+    await released;
+    return route.fulfill({ contentType: "image/png", body: pixel });
+  });
+  await page.goto(`${BASE}/smoke.html`, { waitUntil: "domcontentloaded" });
+  await ready(page);
+  await page.evaluate(() => {
+    const el = document.querySelector("map0-viewer");
+    window.__toasts = [];
+    const notify = el.notify.bind(el);
+    el.notify = (kind, text) => { window.__toasts.push(text); notify(kind, text); };
+    /** every status the layer panel has shown, per layer */
+    window.__statuses = {};
+    el.api.layers.state.subscribe((layers) => {
+      for (const { id, status } of layers) {
+        const seen = (window.__statuses[id] ??= []);
+        if (seen.at(-1) !== status) seen.push(status);
+      }
+    });
+  });
+  const add = (layer) => page.evaluate((l) => document.querySelector("map0-viewer").api.addLayer(l), layer);
+  const reaches = (id, status) =>
+    page.waitForFunction(([i, s]) => window.__statuses[i]?.at(-1) === s, [id, status], { timeout: 10_000 }).catch(() => {});
+
+  const gone = {
+    geojson: { type: "geojson", id: "gone-geojson", title: "Gone GeoJSON", data: "/data/gone.geojson" },
+    vector: {
+      type: "vector", id: "gone-vector", title: "Gone vector", url: `${BASE}/tiles/gone.json`, sourceLayer: "a",
+      style: [{ type: "fill", paint: { "fill-color": "#ff0000" } }],
+    },
+  };
+  for (const [type, layer] of Object.entries(gone)) {
+    await add(layer);
+    await reaches(layer.id, "error");
+    const seen = await page.evaluate(async ({ id, title }) => {
+      const { api } = document.querySelector("map0-viewer");
+      const settled = () => new Promise((done) => { api.map.once("idle", done); api.map.triggerRepaint(); });
+      await settled();
+      for (const visible of [false, true]) {
+        api.setLayerVisibility(id, visible);
+        await settled();
+      }
+      return { statuses: window.__statuses[id].join(), toasts: window.__toasts.filter((t) => t.startsWith(title)).length };
+    }, layer);
+    check(
+      `a ${type} layer whose source fails stays in error, hidden and shown again, and says so once`,
+      seen.statuses === "loading,error" && seen.toasts === 1,
+      JSON.stringify(seen),
+    );
+  }
+
+  await add({ type: "raster", id: "flaky", title: "Flaky", url: `${BASE}/tiles/flaky/{z}/{x}/{y}.png` });
+  await reaches("flaky", "error");
+  release();
+  await reaches("flaky", "ready");
+  const flaky = await page.evaluate(() => window.__statuses.flaky.join());
+  check("a tiled layer is ready again when its other tiles load after a failed one", flaky === "loading,error,ready", flaky);
+  await page.close();
+}
+
+/**
  * Feature state through `api.layers` (issue 21) on a PMTiles layer whose ids come
  * from `promoteId`: parcels are blue, and red while their state says `marked`.
  */
@@ -1763,6 +1835,8 @@ try {
   }
   check("no console errors while moving the panels around", layoutNoise.length === 0, layoutNoise.join(" | "));
   await layoutPage.close();
+
+  await layerStatus(context);
 
   await reviewRegressions(context, BASE, check, watchConsole);
 

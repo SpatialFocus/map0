@@ -42,6 +42,10 @@ export function fakeMap() {
       for (const [id, source] of kept) sources.set(id, source);
       for (const [type, handler] of listeners) if (type === "style.load") handler();
     },
+    /** an event from MapLibre, to everyone who listens */
+    fire: (type: string, event: object) => {
+      for (const [on, handler] of listeners) if (on === type) (handler as (e: object) => void)(event);
+    },
     /* like MapLibre: the filter lives on the layer, getFilter hands out a copy */
     setFilter: vi.fn((id: string, filter: unknown) => {
       const spec = find(id);
