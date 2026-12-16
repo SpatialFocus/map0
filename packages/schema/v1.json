@@ -300,7 +300,7 @@
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/popup" }]
         },
         "hover": {
-          "description": "short tooltip on hover, e.g. { \"content\": \"{{name}}\" } — false disables",
+          "description": "what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { \"content\": \"{{name}}\", \"highlight\": true } — false disables",
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/hover" }]
         },
         "promoteId": { "type": "string", "description": "feature property to use as the feature id (hover/selection state)" }
@@ -350,7 +350,7 @@
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/popup" }]
         },
         "hover": {
-          "description": "short tooltip on hover, e.g. { \"content\": \"{{name}}\" } — false disables",
+          "description": "what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { \"content\": \"{{name}}\", \"highlight\": true } — false disables",
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/hover" }]
         },
         "promoteId": { "type": "string", "description": "feature property to use as the feature id (hover/selection state)" }
@@ -442,7 +442,7 @@
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/popup" }]
         },
         "hover": {
-          "description": "short tooltip on hover, e.g. { \"content\": \"{{name}}\" } — false disables",
+          "description": "what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { \"content\": \"{{name}}\", \"highlight\": true } — false disables",
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/hover" }]
         },
         "promoteId": { "type": "string", "description": "feature property to use as the feature id (hover/selection state)" },
@@ -489,7 +489,7 @@
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/popup" }]
         },
         "hover": {
-          "description": "short tooltip on hover, e.g. { \"content\": \"{{name}}\" } — false disables",
+          "description": "what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { \"content\": \"{{name}}\", \"highlight\": true } — false disables",
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/hover" }]
         },
         "promoteId": { "type": "string", "description": "feature property to use as the feature id (hover/selection state)" },
@@ -532,7 +532,7 @@
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/popup" }]
         },
         "hover": {
-          "description": "short tooltip on hover, e.g. { \"content\": \"{{name}}\" } — false disables",
+          "description": "what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { \"content\": \"{{name}}\", \"highlight\": true } — false disables",
           "oneOf": [{ "const": false }, { "$ref": "#/definitions/hover" }]
         }
       }
@@ -633,11 +633,16 @@
     },
     "hover": {
       "type": "object",
-      "description": "hover tooltip — a short template rendered while the pointer rests on a feature. Over a cluster bubble the tooltip shows how many features it holds instead (a cluster has none of the features' properties)",
-      "required": ["content"],
+      "description": "the feature under the pointer — a tooltip, a mark on the map, or both. Over a cluster bubble the tooltip shows how many features it holds instead (a cluster has none of the features' properties), and nothing is marked",
+      "anyOf": [{ "required": ["content"] }, { "required": ["highlight"] }],
       "additionalProperties": false,
       "properties": {
-        "content": { "type": "string", "description": "template with {{property}} placeholders" }
+        "content": { "type": "string", "description": "tooltip: a short template with {{property}} placeholders" },
+        "highlight": {
+          "type": "boolean",
+          "default": false,
+          "description": "mark the feature on the map in the theme's primary color, fainter than the selection after a click"
+        }
       }
     },
     "cogColor": {

@@ -123,7 +123,7 @@ export async function renderMapImage(
     canvasContextAttributes: { preserveDrawingBuffer: true },
   } as never);
   /* the style does not carry them: what a host marked would be missing on paper */
-  clone.once("style.load", () => FeatureStates.peek(map)?.applyTo(clone));
+  clone.once("style.load", () => FeatureStates.restore(map, { on: clone }));
 
   try {
     await new Promise<void>((resolve) => {

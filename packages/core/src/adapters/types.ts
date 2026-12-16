@@ -9,6 +9,13 @@ import type {
   TileResult,
 } from "../api.js";
 import { FeatureStates, type FeatureId } from "../feature-states.js";
+import {
+  highlightLayers,
+  layerAbove,
+  type FeatureMark,
+  type HighlightableLayer,
+  type HighlightKey,
+} from "../highlight.js";
 import { Signal } from "../signals.js";
 
 /** one style layer a host may filter (api.layers.setFilter) */
@@ -61,13 +68,52 @@ export interface FeatureInfoResult {
   highlightFeatures?: import("geojson").Feature[];
 }
 
+/** an adapter's answer: the public result, and how to find its features again on the map */
+export interface AdapterFeatureInfo extends FeatureInfoResult {
+  /** one per `highlightFeatures`; null where the feature has no id to go by */
+  marks?: Array<FeatureMark | null>;
+}
+
+/**
+ * Whether a filter is MapLibre's old syntax (`["==", "kind", "a"]`), which cannot
+ * be combined with expressions — by the rules MapLibre itself tells them apart.
+ */
+export function isLegacyFilter(filter: unknown): boolean {
+  if (!Array.isArray(filter) || filter.length === 0) return false;
+  const [op, a, b] = filter as unknown[];
+  switch (op) {
+    case "has":
+      return a === "$id" || a === "$type";
+    case "in":
+      return filter.length < 3 || (typeof a === "string" && !Array.isArray(b));
+    case "!in":
+    case "!has":
+    case "none":
+      return true;
+    case "==":
+    case "!=":
+    case ">":
+    case ">=":
+    case "<":
+    case "<=":
+      return filter.length === 3 && !Array.isArray(a) && !Array.isArray(b);
+    case "any":
+    case "all":
+      return filter.slice(1).some(isLegacyFilter);
+    default:
+      return false;
+  }
+}
+
 export interface FeatureInfoQuery {
   lngLat: LngLat;
   point: Point;
 }
 
 /** One config layer = one adapter instance managing its MapLibre sources/layers. */
-export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer> implements LayerHandle {
+export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
+  implements LayerHandle, HighlightableLayer
+{
   readonly status = new Signal<LayerStatus>("loading");
   protected ctx!: AdapterContext;
   /** [maplibre layer id, opacity paint property, base value] triplets for opacity control */
@@ -77,6 +123,12 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
   /** everything registered on the map, undone by unmount() */
   private disposers: Array<() => void> = [];
   private unmounted = false;
+  /** the highlight's style layers on this layer's source — none until a feature is marked */
+  private markLayers: Array<{ id: string; own: unknown }> = [];
+  /** the host's filter on the whole layer, for the highlight to follow */
+  private layerFilter: LayerFilter | undefined;
+  /** two features answered to one id: tiles that number their features each for itself */
+  private idsCollide = false;
 
   constructor(readonly def: D) {}
 
@@ -93,6 +145,10 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
 
   abstract get sourceIds(): string[];
   abstract get layerIds(): string[];
+  /** `layerIds` and the highlight's, which is ours and not part of the layer's handle */
+  get allLayerIds(): string[] {
+    return [...this.layerIds, ...this.markLayers.map((l) => l.id)];
+  }
   /** layer ids that should show a pointer cursor / be clickable */
   get interactiveLayerIds(): string[] {
     return [];
@@ -113,12 +169,12 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
     for (const dispose of this.disposers) dispose();
     this.disposers = [];
     const { map } = this.ctx;
-    for (const id of this.layerIds) {
+    for (const id of this.allLayerIds) {
       if (map.getLayer(id)) map.removeLayer(id);
     }
     for (const id of this.sourceIds) {
       if (map.getSource(id)) map.removeSource(id);
-      FeatureStates.peek(map)?.forget(id);
+      FeatureStates.forget(map, id);
     }
   }
 
@@ -127,7 +183,7 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
 
   applyVisibility(visible: boolean): void {
     const { map } = this.ctx;
-    for (const id of this.layerIds) {
+    for (const id of this.allLayerIds) {
       if (map.getLayer(id)) {
         map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
       }
@@ -197,7 +253,7 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
     this.listen("error", onError as (e: never) => void);
   }
 
-  featureInfo?(query: FeatureInfoQuery): Promise<FeatureInfoResult | null>;
+  featureInfo?(query: FeatureInfoQuery): Promise<AdapterFeatureInfo | null>;
 
   /** one decoded tile of the layer's source — only tiled vector adapters implement it */
   readTile?(query: TileQuery): Promise<TileResult>;
@@ -228,6 +284,10 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
       map.setFilter(layerId, (next ?? null) as never);
       if (!sameFilter(map.getFilter(layerId), next)) applied = false;
     }
+    if (applied && options.styleLayer === undefined) {
+      this.layerFilter = filter ?? undefined;
+      for (const { id, own } of this.markLayers) map.setFilter(id, this.markFilter(own) as never);
+    }
     return applied;
   }
 
@@ -253,7 +313,7 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
     if (featureId === undefined || featureId === null)
       throw new Error('the feature has no id — "promoteId" on the layer makes one of its properties the id');
     const sourceLayer = this.stateSourceLayer(options.sourceLayer);
-    FeatureStates.of(this.ctx.map).set({ source, sourceLayer }, featureId, state);
+    FeatureStates.of(this.ctx.map, "host").set({ source, sourceLayer }, featureId, state);
   }
 
   /** Map0Layers.removeFeatureState has the contract; throws the reason instead of answering false */
@@ -263,7 +323,91 @@ export abstract class SourceAdapter<D extends NormalizedLayer = NormalizedLayer>
     /* the whole layer means all of its source layers, not the default one */
     const everywhere = featureId === undefined && options.sourceLayer === undefined;
     const sourceLayer = everywhere ? undefined : this.stateSourceLayer(options.sourceLayer);
-    FeatureStates.peek(this.ctx.map)?.remove({ source, sourceLayer }, featureId, key);
+    FeatureStates.of(this.ctx.map, "host").remove({ source, sourceLayer }, featureId, key);
+  }
+
+  /**
+   * How to find a rendered feature again on the map, or null when its id cannot
+   * tell: it has none, or another feature answers to it as well. A `promoteId` is
+   * the author's word that it does.
+   */
+  markFor(hit: MapGeoJSONFeature): FeatureMark | null {
+    const source = this.stateSource;
+    if (source === null || hit.id === undefined || this.idsCollide || this.isCluster(hit)) return null;
+    const sourceLayer = this.stateSourceLayer(hit.sourceLayer);
+    if (!(this.def as { promoteId?: unknown }).promoteId) {
+      const properties = JSON.stringify(hit.properties);
+      const namesakes = this.ctx.map.querySourceFeatures(source, {
+        sourceLayer,
+        filter: ["==", ["id"], hit.id],
+      } as never);
+      if (namesakes.some((f) => JSON.stringify(f.properties) !== properties)) {
+        this.idsCollide = true;
+        return null;
+      }
+    }
+    return { id: hit.id, sourceLayer };
+  }
+
+  mark({ id, sourceLayer }: FeatureMark, key: HighlightKey): void {
+    if (this.stateSource === null || this.unmounted) return;
+    this.ensureMarkLayers(this.stateSource);
+    FeatureStates.of(this.ctx.map, "map0").set({ source: this.stateSource, sourceLayer }, id, { [key]: true });
+  }
+
+  unmark({ id, sourceLayer }: FeatureMark, key: HighlightKey): void {
+    if (this.stateSource === null || this.unmounted) return;
+    FeatureStates.of(this.ctx.map, "map0").remove({ source: this.stateSource, sourceLayer }, id, key);
+  }
+
+  /** the source layers a click can hit — [undefined] on sources that have none */
+  protected get markSourceLayers(): Array<string | undefined> {
+    return [undefined];
+  }
+
+  /** what keeps generated features (cluster bubbles) out of the highlight, if anything */
+  protected get markable(): unknown {
+    return undefined;
+  }
+
+  /**
+   * The highlight on this layer's own source, directly above it, transparent
+   * until a feature is marked. Added with the first mark: MapLibre lays out the
+   * loaded tiles once more for it, while adding it with the layer would make
+   * every map draw every feature twice, clicked or not.
+   */
+  private ensureMarkLayers(source: string): void {
+    const { map, accent } = this.ctx;
+    if (this.markLayers.length > 0 || !map.getSource(source)) return;
+    const before = layerAbove(map, this.layerIds);
+    const specs = highlightLayers(accent, (key) => ["boolean", ["feature-state", key], false]);
+    this.markSourceLayers.forEach((sourceLayer, i) => {
+      for (const { type, filter: own, paint } of specs) {
+        const id = `m0h-${this.def.id}-${i}-${type}`;
+        const filter = this.markFilter(own);
+        map.addLayer(
+          {
+            id,
+            type,
+            source,
+            ...(sourceLayer !== undefined ? { "source-layer": sourceLayer } : {}),
+            ...(filter !== undefined ? { filter } : {}),
+            ...(this.def.minZoom !== undefined ? { minzoom: this.def.minZoom } : {}),
+            ...(this.def.maxZoom !== undefined ? { maxzoom: this.def.maxZoom } : {}),
+            paint,
+          } as never,
+          before,
+        );
+        this.markLayers.push({ id, own });
+      }
+    });
+  }
+
+  /** a highlight layer's filter: its geometry type, no clusters, and what the host lets through */
+  private markFilter(own: unknown): unknown {
+    const host = isLegacyFilter(this.layerFilter) ? undefined : this.layerFilter;
+    const parts = [own, this.markable, host].filter((part) => part !== undefined);
+    return parts.length > 1 ? ["all", ...parts] : parts[0];
   }
 
   /** Whether a rendered hit is a generated cluster belonging to this adapter. */

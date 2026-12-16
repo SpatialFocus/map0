@@ -10,17 +10,26 @@ import {
   type CrsSource,
 } from "../reproject.js";
 import type { LayerFilter, LayerFilterOptions } from "../api.js";
+import { ensureGeoJsonProtocol, numberedGeoJsonUrl, withFeatureIds } from "../feature-ids.js";
 import { FeatureStates } from "../feature-states.js";
 import {
   SourceAdapter,
   sameFilter,
+  type AdapterFeatureInfo,
   type FeatureInfoQuery,
-  type FeatureInfoResult,
   type LegendEntry,
   type LegendSpec,
 } from "./types.js";
 
 export type NormalizedGeoJson = GeoJsonLayerDef & NormalizedLayer & { type: "geojson" };
+
+/** a bubble MapLibre generated — by more than one property, a feature may have a `cluster` of its own */
+const IS_CLUSTER = [
+  "all",
+  ["==", ["get", "cluster"], true],
+  ["==", ["typeof", ["get", "cluster_id"]], "number"],
+  ["==", ["typeof", ["get", "point_count"]], "number"],
+];
 
 const OPACITY_PROPS: Record<string, string[]> = {
   fill: ["fill-opacity"],
@@ -77,6 +86,8 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
   private srcId = `m0s-${this.def.id}`;
   /** what the source is fed: def.data, or its WGS84 copy when the document is in another CRS */
   private data: unknown;
+  /** a URL whose features get their ids while it loads (feature-ids.ts) */
+  private numbered = false;
   private ids: string[] = [];
   private interactive: string[] = [];
   private derivedLegend: LegendEntry[] = [];
@@ -118,8 +129,21 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
     return project ? reprojectGeoJson(doc, project) : doc;
   }
 
+  /**
+   * Without `promoteId`, features that have no usable id get one, so that a
+   * highlight or a host's feature state reaches one of them, and all of it.
+   */
+  private async numberFeatures(): Promise<void> {
+    if (this.def.promoteId) return;
+    if (typeof this.data === "string") {
+      await ensureGeoJsonProtocol();
+      this.numbered = true;
+    } else this.data = withFeatureIds(this.data);
+  }
+
   protected async addToMap(): Promise<void> {
     this.data = await this.resolveData();
+    await this.numberFeatures();
     const { map, accent } = this.ctx;
     const cluster = this.clusterOpts;
 
@@ -143,13 +167,7 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
       });
     } else {
       const expanded = expandSimpleStyle(this.def.style, accent);
-      const clusterFilter = [
-        "all",
-        ["==", ["get", "cluster"], true],
-        ["==", ["typeof", ["get", "cluster_id"]], "number"],
-        ["==", ["typeof", ["get", "point_count"]], "number"],
-      ];
-      const notClustered = cluster.enabled ? ["!", clusterFilter] : null;
+      const notClustered = this.markable ?? null;
       /* Only summarise a style the author actually wrote. Without a `style` key we
          render fill + line + circle speculatively (the geometry is unknown until the
          data arrives), and turning that guess into legend swatches invents symbols
@@ -219,7 +237,7 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
           id,
           type: "circle",
           source: this.srcId,
-          filter: clusterFilter as never,
+          filter: IS_CLUSTER as never,
           paint: {
             "circle-color": accent,
             "circle-opacity": 0.75,
@@ -250,7 +268,7 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
     const cluster = this.clusterOpts;
     return {
       type: "geojson",
-      data: this.data,
+      data: this.numbered ? numberedGeoJsonUrl(this.data as string) : this.data,
       ...(cluster.enabled
         ? { cluster: true, clusterRadius: cluster.radius, clusterMaxZoom: cluster.maxZoom }
         : {}),
@@ -288,7 +306,7 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
     if (sameFilter(this.sourceFilter, filter)) return true;
 
     const order = map.getLayersOrder();
-    const mine = new Set(this.ids);
+    const mine = new Set(this.allLayerIds);
     const layers = order.flatMap((id, i) => {
       const layer = mine.has(id) ? map.getLayer(id) : undefined;
       return layer ? [{ spec: layer.serialize(), before: order.slice(i + 1).find((next) => !mine.has(next)) }] : [];
@@ -305,12 +323,16 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
       map.addSource(this.srcId, this.sourceSpec() as never);
     }
     for (const { spec, before } of layers) map.addLayer(spec, before);
-    FeatureStates.peek(map)?.applyTo(map, this.srcId); // they went with the old source
+    FeatureStates.restore(map, { source: this.srcId }); // they went with the old source
     return applied;
   }
 
   protected override get stateSource(): string {
     return this.srcId;
+  }
+
+  protected override get markable(): unknown {
+    return this.clusterOpts.enabled ? ["!", IS_CLUSTER] : undefined;
   }
 
   protected override autoLegend(): LegendSpec | null {
@@ -355,7 +377,7 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
     }
   }
 
-  override async featureInfo(query: FeatureInfoQuery): Promise<FeatureInfoResult | null> {
+  override async featureInfo(query: FeatureInfoQuery): Promise<AdapterFeatureInfo | null> {
     if (this.def.popup === false) return null;
     const { map } = this.ctx;
     const pad = 4;
@@ -385,6 +407,7 @@ export class GeoJsonAdapter extends SourceAdapter<NormalizedGeoJson> {
         geometry: f.geometry,
         properties: {},
       })),
+      marks: unique.slice(0, 10).map((f) => this.markFor(f)),
     };
   }
 

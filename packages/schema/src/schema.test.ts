@@ -210,6 +210,18 @@ describe("validateConfig", () => {
     ]);
   });
 
+  it("accepts a hover with a tooltip, a mark, or both", () => {
+    const check = (hover: unknown) =>
+      validateConfig({ ...minimal, layers: [{ type: "geojson", id: "a", title: "A", data: "https://e.org/a.geojson", hover }] } as never);
+    for (const ok of [false, { content: "{{name}}" }, { highlight: true }, { content: "{{name}}", highlight: true }])
+      expect(check(ok)).toMatchObject({ valid: true, errors: [], warnings: [] });
+    for (const bad of [true, {}, "{{name}}"]) expect(check(bad).errors.map((e) => e.path)).toEqual(["$.layers[0].hover"]);
+    expect(check({ content: 1, highlight: "yes" }).errors.map((e) => e.path)).toEqual([
+      "$.layers[0].hover.content",
+      "$.layers[0].hover.highlight",
+    ]);
+  });
+
   it("accepts promoteId on a vector layer as a name or per source layer", () => {
     const vector = (promoteId: unknown) => ({
       ...minimal,

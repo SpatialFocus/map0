@@ -49,7 +49,7 @@
           { "key": "kategorie", "label": "Category" }
         ]
       },
-      "hover": { "content": "{{name}}" }
+      "hover": { "content": "{{name}}", "highlight": true }
     },
     {
       "id": "brunnen",

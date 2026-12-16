@@ -458,7 +458,10 @@ async function buildCore(
     registerOverlay: (ids) => extraOverlays.push(ids),
     setInteractionLocked: (locked) => {
       interactionLocked = locked;
-      if (locked) highlight.clear();
+      if (locked) {
+        highlight.clear();
+        highlight.hover(null);
+      }
     },
     showLocation: ({ center, bbox }) => {
       if (bbox && (bbox[2] - bbox[0] > 1e-4 || bbox[3] - bbox[1] > 1e-4)) {

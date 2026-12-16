@@ -233,7 +233,7 @@ All [Common layer keys](#common-layer-keys) apply. Specific to this type:
 | `style` | `object` or array of [MapLibre style layer](#maplibre-style-layer) | — | simplified style: one flat paint-property object (circle-&#42;, line-&#42;, fill-&#42; — applied per geometry type) · full control: an array of MapLibre style-spec layers |
 | `cluster` | `boolean` or [`cluster` options](#cluster-options) | — | cluster point features — true, or an options object. Hovering a cluster bubble shows its feature count, clicking it zooms in until it breaks apart |
 | `popup` | `false` or [`popup`](#popup) | — | popup on feature click — false disables |
-| `hover` | `false` or [`hover`](#hover) | — | short tooltip on hover, e.g. { "content": "{{name}}" } — false disables |
+| `hover` | `false` or [`hover`](#hover) | — | what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { "content": "{{name}}", "highlight": true } — false disables |
 | `promoteId` | `string` | — | feature property to use as the feature id (hover/selection state) |
 
 ## `ogcapi-features` layer
@@ -252,7 +252,7 @@ All [Common layer keys](#common-layer-keys) apply. Specific to this type:
 | `style` | `object` or array of [MapLibre style layer](#maplibre-style-layer) | — | simplified style: one flat paint-property object (circle-&#42;, line-&#42;, fill-&#42; — applied per geometry type) · full control: an array of MapLibre style-spec layers |
 | `cluster` | `boolean` or [`cluster` options](#cluster-options) | — | cluster point features — true, or an options object. Hovering a cluster bubble shows its feature count, clicking it zooms in until it breaks apart |
 | `popup` | `false` or [`popup`](#popup) | — | popup on feature click — false disables |
-| `hover` | `false` or [`hover`](#hover) | — | short tooltip on hover, e.g. { "content": "{{name}}" } — false disables |
+| `hover` | `false` or [`hover`](#hover) | — | what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { "content": "{{name}}", "highlight": true } — false disables |
 | `promoteId` | `string` | — | feature property to use as the feature id (hover/selection state) |
 
 ## `raster` layer
@@ -293,7 +293,7 @@ All [Common layer keys](#common-layer-keys) apply. Specific to this type:
 | `style` | `object` or array of [MapLibre style layer](#maplibre-style-layer) | — | simplified style: one flat paint-property object (circle-&#42;, line-&#42;, fill-&#42; — applied per geometry type) · full control: an array of MapLibre style-spec layers |
 | `cluster` | `boolean` or [`cluster` options](#cluster-options) | — | cluster point features — true, or an options object. Hovering a cluster bubble shows its feature count, clicking it zooms in until it breaks apart |
 | `popup` | `false` or [`popup`](#popup) | — | popup on feature click — false disables |
-| `hover` | `false` or [`hover`](#hover) | — | short tooltip on hover, e.g. { "content": "{{name}}" } — false disables |
+| `hover` | `false` or [`hover`](#hover) | — | what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { "content": "{{name}}", "highlight": true } — false disables |
 | `promoteId` | `string` | — | feature property to use as the feature id (hover/selection state) |
 | `crs` | `string` or [`crs` (layer)](#crs-layer) | — | CRS of the coordinates when they are not WGS84 — the features are reprojected once on load (proj4). A code the built-in registry knows (EPSG:31254–31256, 31287, 3416, 25832, 25833, 3035, WGS84 UTM 326xx/327xx), or { code, def } with a proj4 definition for anything else |
 
@@ -310,7 +310,7 @@ All [Common layer keys](#common-layer-keys) apply. Specific to this type:
 | `style` | `object` or array of [MapLibre style layer](#maplibre-style-layer) | — | simplified style: one flat paint-property object (circle-&#42;, line-&#42;, fill-&#42; — applied per geometry type) · full control: an array of MapLibre style-spec layers |
 | `cluster` | `boolean` or [`cluster` options](#cluster-options) | — | cluster point features — true, or an options object. Hovering a cluster bubble shows its feature count, clicking it zooms in until it breaks apart |
 | `popup` | `false` or [`popup`](#popup) | — | popup on feature click — false disables |
-| `hover` | `false` or [`hover`](#hover) | — | short tooltip on hover, e.g. { "content": "{{name}}" } — false disables |
+| `hover` | `false` or [`hover`](#hover) | — | what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { "content": "{{name}}", "highlight": true } — false disables |
 | `promoteId` | `string` | — | feature property to use as the feature id (hover/selection state) |
 | `crs` | `string` or [`crs` (layer)](#crs-layer) | — | CRS of the coordinates when they are not WGS84 — the features are reprojected once on load (proj4). A code the built-in registry knows (EPSG:31254–31256, 31287, 3416, 25832, 25833, 3035, WGS84 UTM 326xx/327xx), or { code, def } with a proj4 definition for anything else |
 
@@ -328,7 +328,7 @@ All [Common layer keys](#common-layer-keys) apply. Specific to this type:
 | `promoteId` | `string` or `{ "…": string }` | — | feature property to use as the feature id, for api.layers.setFeatureState — one name for every source layer, or one per source layer, e.g. { "parcels": "number" }. Not needed when the tiles carry feature ids |
 | `style` | array of [MapLibre style layer](#maplibre-style-layer) | **required** | MapLibre style-spec layers — "source"/"source-layer" are injected by map0 |
 | `popup` | `false` or [`popup`](#popup) | — | popup on feature click — false disables |
-| `hover` | `false` or [`hover`](#hover) | — | short tooltip on hover, e.g. { "content": "{{name}}" } — false disables |
+| `hover` | `false` or [`hover`](#hover) | — | what happens to the feature under the pointer: a short tooltip, a mark on the map, or both, e.g. { "content": "{{name}}", "highlight": true } — false disables |
 
 ## `metadata`
 
@@ -396,11 +396,12 @@ one property to list in the popup table
 
 Used by: [`wfs` layer](#wfs-layer) `hover` · [`ogcapi-features` layer](#ogcapi-features-layer) `hover` · [`geojson` layer](#geojson-layer) `hover` · [`geoparquet` layer](#geoparquet-layer) `hover` · [`vector` layer](#vector-layer) `hover`
 
-hover tooltip — a short template rendered while the pointer rests on a feature. Over a cluster bubble the tooltip shows how many features it holds instead (a cluster has none of the features' properties)
+the feature under the pointer — a tooltip, a mark on the map, or both. Over a cluster bubble the tooltip shows how many features it holds instead (a cluster has none of the features' properties), and nothing is marked
 
 | Key | Type | Required · default | Description |
 | --- | --- | --- | --- |
-| `content` | `string` | **required** | template with {{property}} placeholders |
+| `content` | `string` | — | tooltip: a short template with {{property}} placeholders |
+| `highlight` | `boolean` | `false` | mark the feature on the map in the theme's primary color, fainter than the selection after a click |
 
 ## `cluster` options
 

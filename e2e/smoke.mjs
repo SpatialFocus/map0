@@ -74,6 +74,21 @@ const SRC_CONFIG = {
 
 const INVALID_CONFIG = { version: 1, basemaps: [{ type: "wms", url: "https://e.org/x" }] };
 
+/* For the highlight, served at /data/highlight.geojson: areas across the tile edges at
+   0° east and north. The first two are named the way a GeoServer WFS does it — MapLibre
+   reads both ids as 0 — and the last two share one id. */
+const area = (id, name, west, south, east, north) => ({
+  type: "Feature", id, properties: { name },
+  geometry: { type: "Polygon", coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]] },
+});
+const HIGHLIGHT_GEOJSON = {
+  type: "FeatureCollection",
+  features: [
+    area("layer.1", "one", -15, -8, 15, 8), area("layer.2", "two", -15, 9, 15, 14),
+    area(5, "three", -15, -14, -1, -9), area(5, "four", 1, -14, 15, -9),
+  ],
+};
+
 /* A PMTiles archive for the host API (getTile, setFilter, setFeatureState), served
    with HTTP Range like any static host: at every zoom up to 14 the tile around
    PARCEL_AT holds parcel 17 over the whole tile; at 14 also parcel 23 in one corner.
@@ -131,6 +146,13 @@ const HTML = `<!doctype html>
     { label: "Kirchdorf", detail: "Katastralgemeinde 41010 · Kirchdorf an der Krems", center: [14.12, 47.905],
       bbox: [14.1, 47.89, 14.14, 47.92], value: { kind: "kg", id: "41010" } },
   ];
+  /** how many features map0 shows as selected: by state, or by a copy */
+  window.__highlighted = () => {
+    const { map } = document.querySelector("map0-viewer").api;
+    const marks = map.getLayersOrder().filter((id) => id.startsWith("m0h-"));
+    const states = marks.length > 0 ? map.queryRenderedFeatures({ layers: marks }).filter((f) => f.state["map0-selected"]) : [];
+    return states.length + (map.getSource("m0s-highlight")?.serialize().data.features.length ?? 0);
+  };
   window.__hostCalls = [];
   window.__searchEvents = [];
   window.__hostSearch = (query, context) => {
@@ -170,6 +192,10 @@ const server = createServer((req, res) => {
   if (path === "/data/vienna.geojson") {
     res.writeHead(200, { "content-type": "application/geo+json" });
     return res.end(JSON.stringify(VIENNA_GEOJSON));
+  }
+  if (path === "/data/highlight.geojson") {
+    res.writeHead(200, { "content-type": "application/geo+json" });
+    return res.end(JSON.stringify(HIGHLIGHT_GEOJSON));
   }
   if (path === "/tiles/parcels.pmtiles") {
     archiveRequests.push(req.headers.range ?? "");
@@ -436,6 +462,154 @@ async function featureState(ctx) {
 }
 
 /**
+ * Selection and hover highlight (issue 22) on blue areas that cross tile edges,
+ * loaded from a URL. The highlight is red; it is looked for on the outlines.
+ */
+async function featureHighlight(ctx) {
+  const noise = [];
+  const page = await ctx.newPage();
+  watchConsole(page, noise);
+  await page.goto(`${BASE}/smoke.html`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => !!document.querySelector("map0-viewer")?.api);
+  await page.evaluate(() => {
+    const lid = { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[-16, -7], [-13, -7], [-13, -4], [-16, -4], [-16, -7]]] } };
+    document.querySelector("map0-viewer").config = {
+      version: 1, map: { center: [0, 0], zoom: 3 }, theme: { primary: "#ff0000" }, i18n: { locale: "en" },
+      basemaps: [{ type: "empty", id: "one", title: "One" }, { type: "empty", id: "two", title: "Two" }],
+      controls: { layerSwitcher: false, navigation: false, scale: false }, search: { enabled: false }, permalink: false,
+      layers: [
+        /* lies over the west edge of area "one" */
+        { id: "lid", type: "geojson", title: "Lid", popup: false, data: lid, style: [{ type: "fill", paint: { "fill-color": "#00ff00" } }] },
+        { id: "areas", type: "geojson", title: "Areas", data: "/data/highlight.geojson", popup: { title: "{{name}}" },
+          hover: { highlight: true }, style: [{ type: "fill", paint: { "fill-color": "#0000ff" } }] },
+      ],
+    };
+  });
+  await page.waitForFunction(() => {
+    const api = document.querySelector("map0-viewer")?.api;
+    return api?.config.layers[0]?.id === "lid" && api.map.loaded() && api.layers.state.value.every((l) => l.status === "ready");
+  }, null, { timeout: 30_000 });
+  await page.evaluate(() => {
+    const { api } = document.querySelector("map0-viewer");
+    let tiles = 0;
+    api.map.on("data", (e) => { if (e.dataType === "source" && e.sourceId === "m0s-areas" && e.tile) tiles++; });
+    window.__tiles = () => { const n = tiles; tiles = 0; return n; };
+    /** what is drawn at each place once the map has settled: the reddest pixel within 3 px tells */
+    window.__colours = (places) => new Promise((done) => {
+      const read = () => {
+        clearTimeout(timer);
+        const gl = api.map.getCanvas();
+        const copy = document.createElement("canvas");
+        [copy.width, copy.height] = [gl.width, gl.height];
+        const pixels = copy.getContext("2d");
+        pixels.drawImage(gl, 0, 0);
+        const ratio = gl.width / gl.clientWidth;
+        done(places.map((at) => {
+          const { x, y } = api.map.project(at);
+          const { data } = pixels.getImageData(Math.round((x - 3) * ratio), Math.round((y - 3) * ratio), Math.round(6 * ratio), Math.round(6 * ratio));
+          let red = 0;
+          let green = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const [r, g, b] = data.subarray(i, i + 3);
+            red = Math.max(red, r - Math.max(g, b)); // the background is white
+            green = Math.max(green, g - Math.max(r, b));
+          }
+          return red > 200 ? "selected" : red > 80 ? "hover" : green > 200 ? "covered" : "plain";
+        }));
+      };
+      const timer = setTimeout(read, 5_000);
+      api.map.once("idle", read);
+      api.map.triggerRepaint();
+    });
+  });
+  const at = (place) => page.evaluate((p) => {
+    const { map } = document.querySelector("map0-viewer").api;
+    const box = map.getCanvas().getBoundingClientRect();
+    const { x, y } = map.project(p);
+    return [box.x + x, box.y + y];
+  }, place);
+  const colours = (...places) => page.evaluate((p) => window.__colours(p), places);
+  const tiles = () => page.evaluate(() => window.__tiles());
+  const popup = () => page.waitForFunction(() => document.querySelector("map0-viewer").shadowRoot.querySelector(".maplibregl-popup"), null, { timeout: 10_000 });
+  const NORTH_WEST = [-15, 5], SOUTH_EAST = [15, -5], TILE_EDGE = [0, 5], UNDER_LID = [-15, -5.5], TWO = [-15, 12], FOUR = [15, -12];
+  const away = async () => page.mouse.move(...(await at([0, 17])));
+
+  await page.mouse.move(...(await at([-7, 5])));
+  const hovered = await colours(NORTH_WEST, SOUTH_EAST, TWO);
+  await away();
+  const left = await colours(NORTH_WEST, SOUTH_EAST);
+  check(
+    "hover.highlight marks the whole feature under the pointer, across tiles, and only while it is there",
+    hovered.join() === "hover,hover,plain" && left.join() === "plain,plain",
+    JSON.stringify({ hovered, left }),
+  );
+
+  await tiles();
+  await page.mouse.click(...(await at([-7, 5])));
+  await popup();
+  await away();
+  const clicked = await colours(NORTH_WEST, SOUTH_EAST, TILE_EDGE);
+  check(
+    "a click highlights the whole feature, not the part in the clicked tile",
+    clicked.join() === "selected,selected,plain",
+    JSON.stringify(clicked),
+  );
+  const others = await colours(UNDER_LID, TWO);
+  check("…below the layers above its own", others[0] === "covered", others[0]);
+  check("…and no other feature, although MapLibre reads their text ids as the same number", others[1] === "plain", others[1]);
+  const relaid = await tiles();
+  check("…without laying out a tile again", relaid === 0, `${relaid} tiles`);
+
+  const kept = await page.evaluate(async ([a, b]) => {
+    const { api } = document.querySelector("map0-viewer");
+    api.setBasemap("two");
+    await new Promise((done) => api.map.once("style.load", done));
+    const switched = await window.__colours([a, b]);
+    api.map.jumpTo({ center: b, zoom: 5 });
+    const zoomed = await window.__colours([b]);
+    api.map.jumpTo({ center: [0, 0], zoom: 3 });
+    await window.__colours([a]);
+    return { switched, zoomed };
+  }, [NORTH_WEST, SOUTH_EAST]);
+  check(
+    "the highlight survives a basemap switch and a change of zoom",
+    kept.switched.join() === "selected,selected" && kept.zoomed.join() === "selected",
+    JSON.stringify(kept),
+  );
+
+  /* two features with one id: marking it would mark both */
+  await page.mouse.click(...(await at([-7, -12])));
+  await away();
+  const shared = await colours([-15, -12], FOUR, NORTH_WEST);
+  check(
+    "a feature whose id is not its own is highlighted alone, by a copy",
+    shared.join() === "selected,plain,plain",
+    JSON.stringify(shared),
+  );
+  await page.evaluate(() => document.querySelector("map0-viewer").api.clearHighlight());
+  const cleared = await colours([-15, -12], NORTH_WEST);
+  check("clearHighlight() takes it off", cleared.join() === "plain,plain", JSON.stringify(cleared));
+  check("no console errors while highlighting", noise.length === 0, noise.join(" | "));
+
+  /* the file goes through a protocol of map0's: a failure has to arrive as before */
+  const failed = await page.evaluate(async () => {
+    const { api } = document.querySelector("map0-viewer");
+    const from = window.__events.length;
+    const id = await api.addLayer({ type: "geojson", id: "gone", title: "Gone", data: "/data/gone.geojson" });
+    const seen = [];
+    api.layers.all.find((l) => l.def.id === id).status.subscribe((s) => seen.push(s), { immediate: true });
+    for (let i = 0; i < 100 && !seen.includes("error"); i++) await new Promise((r) => setTimeout(r, 50));
+    return { failed: seen.includes("error"), message: window.__events.slice(from).find((e) => e.type === "map0:error")?.detail };
+  });
+  check(
+    "a GeoJSON URL that fails puts its layer in error and names the URL",
+    failed.failed && /data\/gone\.geojson.*404/.test(failed.message ?? ""),
+    JSON.stringify(failed),
+  );
+  await page.close();
+}
+
+/**
  * A host page's search function (`searchProvider`, see `?hostsearch` in the
  * page above) in map0's search box. `viewport` null: a phone, driven by taps.
  */
@@ -633,8 +807,7 @@ try {
         "closing it clears the selection highlight",
         await page.evaluate(() => {
           const el = document.querySelector("map0-viewer");
-          const source = el.api.map.getSource("m0s-highlight");
-          return !el.shadowRoot.querySelector(".maplibregl-popup") && source.serialize().data.features.length === 0;
+          return !el.shadowRoot.querySelector(".maplibregl-popup") && window.__highlighted() === 0;
         }),
       );
     }
@@ -1081,7 +1254,7 @@ try {
         ? await phonePage.evaluate(() => {
             const el = document.querySelector("map0-viewer");
             return {
-              highlight: el.api.map.getSource("m0s-highlight").serialize().data.features.length,
+              highlight: window.__highlighted(),
               focusOnMap: el.shadowRoot.activeElement === el.api.map.getCanvas(),
             };
           })
@@ -1376,6 +1549,7 @@ try {
   await hostPage.close();
 
   await featureState(context);
+  await featureHighlight(context);
 
   /* A host page's own search (searchProvider): its results in map0's box, its
      value back with map0:search, and every way of emptying the field told

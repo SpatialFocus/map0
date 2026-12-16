@@ -159,7 +159,7 @@ export const LAYER_KEYS: Record<string, string[]> = {
 };
 export const POPUP_KEYS = ["title", "content", "fields", "maxWidth"];
 export const FIELD_KEYS = ["key", "label"];
-export const HOVER_KEYS = ["content"];
+export const HOVER_KEYS = ["content", "highlight"];
 export const WMS_INFO_KEYS = [...POPUP_KEYS, "format"];
 export const WMS_VERSIONS = ["1.1.1", "1.3.0"];
 export const WFS_VERSIONS = ["1.1.0", "2.0.0"];
@@ -904,10 +904,12 @@ function validatePopup(popup: unknown, path: string, err: Err): void {
 
 function validateHover(hover: unknown, path: string, err: Err): void {
   if (hover === undefined || hover === false) return;
-  if (!isObject(hover) || typeof hover.content !== "string") {
-    return err(path, 'hover must be false or { "content": "template" }');
+  if (!isObject(hover) || (hover.content === undefined && hover.highlight === undefined)) {
+    return err(path, 'hover must be false, or an object with "content" (tooltip template), "highlight": true, or both');
   }
   checkKeys(hover, HOVER_KEYS, path, err);
+  expectString(hover.content, `${path}.content`, err);
+  expectBoolean(hover.highlight, `${path}.highlight`, err);
 }
 
 /* -------------------------------- controls -------------------------------- */

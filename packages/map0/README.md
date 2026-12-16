@@ -132,7 +132,9 @@ viewer.api.layers.removeFeatureState("parcels");               // every feature 
 ```
 
 The second argument is the feature id: `feature.id` of a rendered feature, or the value of the
-property `promoteId` names. Vector tiles that carry their own feature ids need no `promoteId`. On a
+property `promoteId` names. Vector tiles that carry their own feature ids need no `promoteId`. On
+layers drawn from GeoJSON (`geojson`, `geoparquet`, `wfs`, `ogcapi-features`) map0 numbers features
+that have no number for an id; use `promoteId` there to address features by a value you know. On a
 `vector` layer that draws several source layers, name the one you mean with
 `{ sourceLayer: "parcels" }` as the last argument. The state survives `api.setBasemap` and is
 printed, but it is not part of share links. Both calls return `false` when the layer is unknown or

@@ -224,6 +224,8 @@ const en: Record<string, string> = {
   "popup.format": "Info format",
   "popup.hover": "Hover tooltip",
   "popup.hoverHelp": "Short template shown while hovering, e.g. {{name}}. Empty: no tooltip.",
+  "popup.hoverHighlight": "Highlight the feature under the pointer",
+  "popup.hoverHighlightHelp": "Fainter than the selection after a click.",
 
   "style.presets": "Presets",
   "style.preset.area": "Area",
@@ -610,6 +612,8 @@ const de: Record<string, string> = {
   "popup.format": "Info-Format",
   "popup.hover": "Hover-Tooltip",
   "popup.hoverHelp": "Kurzes Template beim Überfahren, z. B. {{name}}. Leer: kein Tooltip.",
+  "popup.hoverHighlight": "Feature unter dem Mauszeiger hervorheben",
+  "popup.hoverHighlightHelp": "Schwächer als die Auswahl nach einem Klick.",
 
   "style.presets": "Vorlagen",
   "style.preset.area": "Fläche",

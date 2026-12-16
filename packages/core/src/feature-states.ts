@@ -1,9 +1,12 @@
 /**
- * The feature states a host page sets through `api.layers.setFeatureState`,
- * kept beside MapLibre's own. MapLibre stores them with the source, so they are
- * gone whenever the source is added anew: on every basemap switch (setStyle),
- * when the filter of a clustered layer changes, and in the map the print dialog
- * renders. This copy puts them back.
+ * Feature states — those a host page sets through `api.layers.setFeatureState`
+ * and map0's own (selection, hover) — kept beside MapLibre's. MapLibre stores
+ * them with the source, so they are gone whenever the source is added anew: on
+ * every basemap switch (setStyle), when the filter of a clustered layer changes,
+ * and in the map the print dialog renders. This copy puts them back.
+ *
+ * One store per owner: a host that clears a layer's states must not take the
+ * selection highlight along.
  */
 import type { Map as MapLibreMap } from "maplibre-gl";
 
@@ -23,7 +26,9 @@ interface Entry {
 /* MapLibre compares ids as strings: 17 and "17" are one feature */
 const keyOf = ({ sourceLayer = "" }: FeatureStateTarget, id: FeatureId): string => `${sourceLayer}\u0000${id}`;
 
-const stores = new WeakMap<MapLibreMap, FeatureStates>();
+export type FeatureStateOwner = "host" | "map0";
+
+const stores = new WeakMap<MapLibreMap, Map<FeatureStateOwner, FeatureStates>>();
 
 export class FeatureStates {
   private readonly bySource = new Map<string, Map<string, Entry>>();
@@ -32,16 +37,23 @@ export class FeatureStates {
     map.on("style.load", () => this.applyTo(map));
   }
 
-  /** the states of one map — created with the first one set on it */
-  static of(map: MapLibreMap): FeatureStates {
-    let store = stores.get(map);
-    if (!store) stores.set(map, (store = new FeatureStates(map)));
+  /** an owner's states on one map — created with the first one set */
+  static of(map: MapLibreMap, owner: FeatureStateOwner): FeatureStates {
+    let owners = stores.get(map);
+    if (!owners) stores.set(map, (owners = new Map()));
+    let store = owners.get(owner);
+    if (!store) owners.set(owner, (store = new FeatureStates(map)));
     return store;
   }
 
-  /** the states of a map, when any were ever set on it */
-  static peek(map: MapLibreMap): FeatureStates | undefined {
-    return stores.get(map);
+  /** every owner's states of a map set again: on the map itself, or on a copy of it */
+  static restore(map: MapLibreMap, { on = map, source }: { on?: MapLibreMap; source?: string } = {}): void {
+    for (const store of stores.get(map)?.values() ?? []) store.applyTo(on, source);
+  }
+
+  /** the source is gone for good: a layer added under the same id starts clean */
+  static forget(map: MapLibreMap, source: string): void {
+    for (const store of stores.get(map)?.values() ?? []) store.bySource.delete(source);
   }
 
   /** merged into what the feature has already, like MapLibre does */
@@ -87,13 +99,7 @@ export class FeatureStates {
     }
   }
 
-  /** the source is gone for good: a layer added under the same id starts clean */
-  forget(source: string): void {
-    this.bySource.delete(source);
-  }
-
-  /** set every state again — on this map after a style change, or on a copy of it */
-  applyTo(map: MapLibreMap, only?: string): void {
+  private applyTo(map: MapLibreMap, only?: string): void {
     for (const [source, entries] of this.bySource) {
       if ((only !== undefined && source !== only) || !map.getSource(source)) continue;
       for (const { target, state } of entries.values()) map.setFeatureState(target, { ...state });

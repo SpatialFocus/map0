@@ -53,10 +53,14 @@ export function fakeMap() {
     }),
     off: vi.fn(),
     getZoom: () => 5,
-    addSource: (id: string, source: unknown) => {
+    addSource: (id: string, spec: object) => {
       if (sources.has(id)) throw new Error("duplicate source");
+      const source = { ...spec };
+      /* not enumerable: tests compare sources with the spec they were given */
+      Object.defineProperty(source, "setData", { value: (data: unknown) => Object.assign(source, { data }) });
       sources.set(id, source);
     },
+    querySourceFeatures: vi.fn((): unknown[] => []),
     getSource: (id: string) => sources.get(id),
     removeSource: (id: string) => {
       states.delete(id);
@@ -73,6 +77,13 @@ export function fakeMap() {
       return spec && { ...spec, serialize: () => structuredClone(spec) };
     },
     getLayersOrder: () => specs.map((spec) => spec.id),
+    moveLayer: (id: string, before?: string) => {
+      const spec = find(id)!;
+      specs = specs.filter((other) => other !== spec);
+      const at = before === undefined ? -1 : specs.findIndex((other) => other.id === before);
+      if (at < 0) specs.push(spec);
+      else specs.splice(at, 0, spec);
+    },
     removeLayer: (id: string) => {
       specs = specs.filter((spec) => spec.id !== id);
     },

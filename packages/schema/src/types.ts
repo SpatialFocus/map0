@@ -192,8 +192,8 @@ export interface WfsLayerDef extends LayerCommon {
   style?: SimpleStyle | StyleLayerSpec[];
   cluster?: boolean | { enabled?: boolean; radius?: number; maxZoom?: number };
   popup?: PopupConfig | false;
-  /** short tooltip template shown on hover (F5.4) */
-  hover?: { content: string } | false;
+  /** tooltip and mark for the feature under the pointer (F5.4) */
+  hover?: HoverConfig | false;
   promoteId?: string;
 }
 
@@ -210,8 +210,8 @@ export interface OgcApiFeaturesLayerDef extends LayerCommon {
   style?: SimpleStyle | StyleLayerSpec[];
   cluster?: boolean | { enabled?: boolean; radius?: number; maxZoom?: number };
   popup?: PopupConfig | false;
-  /** short tooltip template shown on hover (F5.4) */
-  hover?: { content: string } | false;
+  /** tooltip and mark for the feature under the pointer (F5.4) */
+  hover?: HoverConfig | false;
   promoteId?: string;
 }
 
@@ -297,6 +297,14 @@ export type SimpleStyle = Record<string, unknown>;
  */
 export type StyleLayerSpec = Record<string, unknown> & { type: string; id?: string };
 
+/** what happens to the feature under the pointer; at least one of the two */
+export interface HoverConfig {
+  /** short tooltip template */
+  content?: string;
+  /** mark the feature on the map, fainter than the selection; default false */
+  highlight?: boolean;
+}
+
 /**
  * CRS of a feature file whose coordinates are not WGS84 — the features are
  * reprojected once on load (proj4). A code the built-in registry knows
@@ -312,8 +320,8 @@ export interface GeoJsonLayerDef extends LayerCommon {
   style?: SimpleStyle | StyleLayerSpec[];
   cluster?: boolean | { enabled?: boolean; radius?: number; maxZoom?: number };
   popup?: PopupConfig | false;
-  /** short tooltip template shown on hover (F5.4) */
-  hover?: { content: string } | false;
+  /** tooltip and mark for the feature under the pointer (F5.4) */
+  hover?: HoverConfig | false;
   promoteId?: string;
   /**
    * CRS of the document's coordinates when they are not WGS84 — reprojected
@@ -334,8 +342,8 @@ export interface GeoParquetLayerDef extends LayerCommon {
   style?: SimpleStyle | StyleLayerSpec[];
   cluster?: boolean | { enabled?: boolean; radius?: number; maxZoom?: number };
   popup?: PopupConfig | false;
-  /** short tooltip template shown on hover (F5.4) */
-  hover?: { content: string } | false;
+  /** tooltip and mark for the feature under the pointer (F5.4) */
+  hover?: HoverConfig | false;
   promoteId?: string;
   /**
    * Overrides the CRS in the file's `geo` metadata — for files whose PROJJSON
@@ -351,8 +359,8 @@ export interface VectorLayerDef extends LayerCommon {
   sourceLayer?: string;
   style: StyleLayerSpec[];
   popup?: PopupConfig | false;
-  /** short tooltip template shown on hover (F5.4) */
-  hover?: { content: string } | false;
+  /** tooltip and mark for the feature under the pointer (F5.4) */
+  hover?: HoverConfig | false;
   /**
    * Feature property to use as the feature id, for `api.layers.setFeatureState`:
    * one for every source layer, or one each (`{ "<source layer>": "<property>" }`).

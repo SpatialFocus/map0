@@ -183,7 +183,7 @@ Unset, the config decides as usual.
             "title": "{{baumart_de}}",
             "content": "<b>Pflanzjahr:</b> {{pflanzjahr}}<br><b>Höhe:</b> {{hoehe_m}} m"
           },                                // templates are sanitized before rendering
-          "hover": { "content": "{{baumart_de}}" }
+          "hover": { "content": "{{baumart_de}}", "highlight": true } // tooltip, mark on the map, or both
         },
         {
           "id": "zoning",
@@ -381,6 +381,13 @@ programmatically: `api.addLayer(def)` / `api.removeLayer(id)`.
 - A cluster bubble has none of the features' properties, so the layer's `hover` template is not
   applied to it: the tooltip shows the number of features in the cluster instead, and a click on
   the bubble zooms in until the cluster breaks apart.
+- **Highlight.** A click highlights the features it hit for as long as the popup is open;
+  `"hover": { "highlight": true }` also marks the one under the pointer, fainter. Both use
+  `theme.primary` and lie directly above the feature's own layer, so layers further up the tree can
+  cover them. A feature is highlighted as a whole when it has an id. GeoJSON-based layers always have
+  one (map0 numbers features that bring no number of their own); on `vector` layers the ids come from
+  the tiles or from `promoteId`. Without one, or when two features share it, only the part of the
+  feature inside the tile that was hit is highlighted.
 - All rendered HTML (templates, WMS HTML GetFeatureInfo, service abstracts) is sanitized
   (allow-list: basic formatting, links `rel="noopener"`, images) — configs come from CMS fields and
   services are third parties; XSS hygiene is non-negotiable.

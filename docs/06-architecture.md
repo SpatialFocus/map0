@@ -102,6 +102,28 @@ queryable WMS (`info_format=application/json`, GML/HTML fallback) → merge per 
 templates (`{{prop}}` mustache-subset, **DOMPurify sanitization**) → popup (anchored on ≥640 px,
 bottom sheet below). All results also exposed via `map0:featureclick` event for host-page use.
 
+The **highlight** of a click, and the mark under the pointer (`hover.highlight`), is feature state on
+the layer's own source (`highlight.ts`): `queryRenderedFeatures` returns only what the hit tile holds,
+so a copied geometry ends at the tile's edge and keeps the coarseness of its zoom level.
+
+- The style layers that read the state (`m0h-…`) are added directly above the layer with its first
+  mark. That costs one layout of the loaded tiles (measured: 0.1 s for a small layer, 0.3 s for a
+  million vertices), while adding them with the layer would slow down every frame of every map. They
+  are not part of `LayerHandle.layerIds`, follow a host's `setFilter` on the whole layer, and are
+  returned by a `queryRenderedFeatures` without `layers`, like everything drawn.
+- State needs ids. `feature-ids.ts` numbers GeoJSON features that have none MapLibre can use: ids
+  travel as integers, so text ids collide (`layer.12` and `layer.13` of a GeoServer WFS both become
+  0). MapLibre's `generateId` would also replace the good ones. A GeoJSON URL is still loaded by
+  MapLibre, through a protocol of map0's (`m0geojson://<encoded URL>`) that numbers the features on
+  the way; a `transformRequest` a host sets on `api.map` sees that URL.
+- Ids in vector tiles are only promised to be unique within a tile. Before map0 trusts one it looks
+  for a second feature with the same id and other properties; after finding one, the layer falls
+  back to copies. `promoteId` is taken at its word.
+- What has no usable id is copied into `m0s-highlight`, which moves directly above the layer the
+  feature is from. The location marker (`showLocation`) is in there as well, on top of the map.
+- map0's states and a host's live in separate stores (`FeatureStates`), so a host clearing a layer
+  does not clear the selection.
+
 ## State, API, events
 
 - Core keeps a small reactive store (signals): view, projection, basemap id, layer tree state

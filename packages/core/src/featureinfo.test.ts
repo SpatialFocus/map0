@@ -37,7 +37,7 @@ function harness(
   const clicks: CoreEvents["featureclick"][] = [];
   emitter.on("featurehover", (p) => hovers.push(p));
   emitter.on("featureclick", (p) => clicks.push(p));
-  const highlight = { set: vi.fn() };
+  const highlight = { select: vi.fn(), hover: vi.fn() };
   let locked = false;
   const dispose = wireFeatureInfo(map as never, layers as never, emitter, highlight as never, makeT(locale), () => locked);
   const move = () => handlers.get("mousemove")!({ point: { x: 10, y: 20 } });
@@ -64,7 +64,7 @@ it.each(["dispose", "lock"] as const)("ignores a pending feature response after 
   finish(null);
   await pending;
   expect(h.clicks).toEqual([]);
-  expect(h.highlight.set).not.toHaveBeenCalled();
+  expect(h.highlight.select).not.toHaveBeenCalled();
 });
 
 describe("hover tooltip", () => {
@@ -130,7 +130,7 @@ describe("click on a cluster bubble", () => {
     const h = harness([CLUSTER], undefined);
     await h.click();
     expect(h.clicks).toEqual([{ lngLat: [-1.5, 53.8], results: [] }]);
-    expect(h.highlight.set).toHaveBeenCalledWith([]);
+    expect(h.highlight.select).toHaveBeenCalledWith([]);
   });
 
   it("leaves a plain feature on top of a cluster to the ordinary feature info", async () => {

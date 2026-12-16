@@ -4,8 +4,8 @@ import type { TileQuery, TileResult } from "../api.js";
 import { deriveFromStyleLayers } from "./legend-derive.js";
 import {
   SourceAdapter,
+  type AdapterFeatureInfo,
   type FeatureInfoQuery,
-  type FeatureInfoResult,
   type LegendSpec,
 } from "./types.js";
 
@@ -157,6 +157,13 @@ export class VectorAdapter extends SourceAdapter<NormalizedVector> {
     throw new Error('the layer draws several source layers — name the one the feature is in: { sourceLayer: "…" }');
   }
 
+  protected override get markSourceLayers(): string[] {
+    const names = this.def.style
+      .filter((spec) => spec.type !== "symbol")
+      .map((spec) => ((spec as Record<string, unknown>)["source-layer"] as string | undefined) ?? this.def.sourceLayer);
+    return [...new Set(names)].filter((name): name is string => name !== undefined);
+  }
+
   protected override autoLegend(): LegendSpec | null {
     const entries = deriveFromStyleLayers(this.def.style);
     return entries.length > 0 ? { kind: "entries", entries } : null;
@@ -198,7 +205,7 @@ export class VectorAdapter extends SourceAdapter<NormalizedVector> {
       : undefined;
   }
 
-  override async featureInfo(query: FeatureInfoQuery): Promise<FeatureInfoResult | null> {
+  override async featureInfo(query: FeatureInfoQuery): Promise<AdapterFeatureInfo | null> {
     if (this.def.popup === false) return null;
     const { map } = this.ctx;
     const pad = 4;
@@ -220,6 +227,7 @@ export class VectorAdapter extends SourceAdapter<NormalizedVector> {
         geometry: f.geometry,
         properties: {},
       })),
+      marks: hits.slice(0, 10).map((f) => this.markFor(f)),
     };
   }
 }

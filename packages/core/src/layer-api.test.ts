@@ -158,7 +158,7 @@ describe("api.layers.setFilter", () => {
       const order = map.getLayersOrder();
       /* MapLibre validates the source, reports an error event and adds nothing */
       const addSource = map.addSource;
-      map.addSource = (id: string, spec: unknown) => {
+      map.addSource = (id: string, spec: object) => {
         if ((spec as { filter?: unknown[] }).filter?.[0] !== "no-such-operator") addSource(id, spec);
       };
       expect(manager.setFilter("pois", ["no-such-operator"])).toBe(false);
@@ -301,7 +301,7 @@ describe("api.layers.setFeatureState", () => {
     manager.setFeatureState("parcels", 17, MARKED);
     const copy = fakeMap();
     copy.addSource("m0s-parcels", map.getSource("m0s-parcels"));
-    FeatureStates.peek(map as never)!.applyTo(copy as never);
+    FeatureStates.restore(map as never, { on: copy as never });
     expect(copy.featureStates("m0s-parcels")).toEqual({ "parcels/17": MARKED });
   });
 

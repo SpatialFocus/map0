@@ -6,7 +6,7 @@
  * for everything the form does not cover.
  */
 import { html, nothing, type TemplateResult } from "lit";
-import type { FieldDef, LayerDef, PopupConfig } from "@map0/schema";
+import type { FieldDef, HoverConfig, LayerDef, PopupConfig } from "@map0/schema";
 import {
   checkField,
   colorField,
@@ -738,7 +738,11 @@ function renderFeatureInfo(h: Host, def: LayerDef, set: Setter): TemplateResult 
   const enabled = isWms ? value !== undefined && value !== false : value !== false;
   const obj = typeof value === "object" ? value : {};
   const setP = (k: string, v: unknown): void => set(key, setKey(obj, k, v));
-  const hover = rec["hover"] as { content: string } | false | undefined;
+  const hover = (rec["hover"] || {}) as HoverConfig;
+  const setHover = (k: keyof HoverConfig, v: unknown): void => {
+    const next = setKey(hover, k, v);
+    set("hover", Object.keys(next).length > 0 ? next : undefined);
+  };
 
   return section(
     isWms ? t("popup.infoTitle") : t("popup.title"),
@@ -779,13 +783,21 @@ function renderFeatureInfo(h: Host, def: LayerDef, set: Setter): TemplateResult 
           `
         : nothing}
       ${!isWms
-        ? textFieldLazy({
-            label: t("popup.hover"),
-            value: typeof hover === "object" && hover ? hover.content : "",
-            placeholder: "{{name}}",
-            help: t("popup.hoverHelp"),
-            onCommit: (v) => set("hover", v.trim() ? { content: v.trim() } : undefined),
-          })
+        ? html`
+            ${textFieldLazy({
+              label: t("popup.hover"),
+              value: hover.content,
+              placeholder: "{{name}}",
+              help: t("popup.hoverHelp"),
+              onCommit: (v) => setHover("content", v.trim() || undefined),
+            })}
+            ${checkField({
+              label: t("popup.hoverHighlight"),
+              help: t("popup.hoverHighlightHelp"),
+              checked: hover.highlight === true,
+              onChange: (on) => setHover("highlight", on ? true : undefined),
+            })}
+          `
         : nothing}
     `,
     isWms ? undefined : t("popup.intro"),

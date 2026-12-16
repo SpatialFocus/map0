@@ -115,7 +115,7 @@ export class LayerManager implements Map0Layers {
     const layers = new Set<string>();
     for (const a of this.adapters.values()) {
       a.sourceIds.forEach((s) => sources.add(s));
-      a.layerIds.forEach((l) => layers.add(l));
+      a.allLayerIds.forEach((l) => layers.add(l));
     }
     return { sources, layers };
   }

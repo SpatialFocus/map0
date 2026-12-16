@@ -21,6 +21,7 @@ import { escapeHtml, renderFields, renderTemplate } from "./template.js";
 import { lngLatToMercator } from "./mercator.js";
 import { normalizeConfig, type NormalizedLayer } from "@map0/schema";
 import { drawOrder, stackOrder } from "./layers.js";
+import { numberedGeoJsonUrl } from "./feature-ids.js";
 import { claimShareParam } from "./permalink.js";
 
 describe("buildWmsTileUrl", () => {
@@ -1047,7 +1048,7 @@ describe("highlight", () => {
     const { HighlightManager } = await import("./highlight.js");
     const data: unknown[] = [];
     const source = { setData: (d: { features: unknown[] }) => data.push(d.features.length) };
-    const map = { getSource: () => source, addSource: () => {}, addLayer: () => {} };
+    const map = { getSource: () => source, addSource: () => {}, addLayer: () => {}, moveLayer: () => {} };
     const highlight = new HighlightManager(map as never, "#f00");
 
     highlight.set([{ type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: {} }], "location");
@@ -1526,10 +1527,12 @@ describe("reproject (crs on geojson/geoparquet)", () => {
     near((sources[2]!.data as { coordinates: unknown }).coordinates);
     vi.unstubAllGlobals();
 
-    /* without a crs the URL stays a URL — MapLibre loads it in its worker as before */
+    /* without a crs the URL stays MapLibre's to load: mounting does not wait for it */
+    vi.stubGlobal("fetch", () => { throw new Error("not while mounting"); });
     const plain = new GeoJsonAdapter({ ...base, data: "https://e.org/x.geojson" } as never);
     await plain.mount(ctx);
-    expect(sources[3]!.data).toBe("https://e.org/x.geojson");
+    expect(sources[3]!.data).toBe(numberedGeoJsonUrl("https://e.org/x.geojson"));
+    vi.unstubAllGlobals();
   });
 });
 
