@@ -38,7 +38,7 @@
     "pixelmatch": "^8.0.0",
     "playwright": "^1.66.0",
     "pngjs": "^7.0.0",
-    "release-it": "^21.2.0",
+    "release-it": "^21.3.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
