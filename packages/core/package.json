@@ -15,7 +15,7 @@
     "@mapbox/vector-tile": "^3.0.0",
     "@map0/schema": "workspace:*",
     "@tmcw/togeojson": "^7.1.4",
-    "hyparquet": "^1.35.1",
+    "hyparquet": "^1.35.2",
     "hyparquet-compressors": "^1.1.5",
     "jspdf": "^4.2.1",
     "maplibre-gl": "^6.22.0",
