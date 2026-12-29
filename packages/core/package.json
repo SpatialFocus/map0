@@ -15,13 +15,13 @@
     "@mapbox/vector-tile": "^3.0.0",
     "@map0/schema": "workspace:*",
     "@tmcw/togeojson": "^7.1.4",
-    "hyparquet": "^1.35.2",
+    "hyparquet": "^1.35.3",
     "hyparquet-compressors": "^1.1.5",
     "jspdf": "^4.2.1",
     "maplibre-gl": "^6.22.0",
     "pbf": "^5.2.1",
     "pmtiles": "^4.5.0",
-    "proj4": "^2.23.0"
+    "proj4": "^2.23.1"
   },
   "devDependencies": {
     "@types/geojson": "^7946.0.16",
