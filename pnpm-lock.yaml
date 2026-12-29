@@ -229,7 +229,7 @@ importers:
     dependencies:
       '@camptocamp/ogc-client':
         specifier: ^2.0.2
-        version: 2.0.2(proj4@2.23.0(geotiff@3.0.5))
+        version: 2.0.2(proj4@2.23.1(geotiff@3.0.5))
     devDependencies:
       '@map0/core':
         specifier: workspace:*
@@ -260,7 +260,7 @@ importers:
     dependencies:
       '@camptocamp/ogc-client':
         specifier: ^2.0.2
-        version: 2.0.2(proj4@2.23.0(geotiff@3.0.5))
+        version: 2.0.2(proj4@2.23.1(geotiff@3.0.5))
       '@geomatico/maplibre-cog-protocol':
         specifier: ^0.10.0
         version: 0.10.0(maplibre-gl@6.22.0)
@@ -274,8 +274,8 @@ importers:
         specifier: ^7.1.4
         version: 7.1.4
       hyparquet:
-        specifier: ^1.35.2
-        version: 1.35.2
+        specifier: ^1.35.3
+        version: 1.35.3
       hyparquet-compressors:
         specifier: ^1.1.5
         version: 1.1.5
@@ -292,8 +292,8 @@ importers:
         specifier: ^4.5.0
         version: 4.5.0
       proj4:
-        specifier: ^2.23.0
-        version: 2.23.0(geotiff@3.0.5)
+        specifier: ^2.23.1
+        version: 2.23.1(geotiff@3.0.5)
     devDependencies:
       '@types/geojson':
         specifier: ^7946.0.16
@@ -324,7 +324,7 @@ importers:
     dependencies:
       '@camptocamp/ogc-client':
         specifier: ^2.0.2
-        version: 2.0.2(proj4@2.23.0(geotiff@3.0.5))
+        version: 2.0.2(proj4@2.23.1(geotiff@3.0.5))
       '@map0/core':
         specifier: workspace:*
         version: link:../core
@@ -332,8 +332,8 @@ importers:
         specifier: workspace:*
         version: link:../schema
       dompurify:
-        specifier: ^3.5.1
-        version: 3.5.1
+        specifier: ^3.5.2
+        version: 3.5.2
       lit:
         specifier: ^3.3.3
         version: 3.3.3
@@ -1075,8 +1075,8 @@ packages:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
 
-  dompurify@3.5.1:
-    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
+  dompurify@3.5.2:
+    resolution: {integrity: sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==}
 
   domutils@4.1.2:
     resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
@@ -1229,8 +1229,8 @@ packages:
   hyparquet-compressors@1.1.5:
     resolution: {integrity: sha512-l34Dsd9rRxt99WBhZxPagGi54TQgURA2VrMqqOmEByPAlEE1PciAUUZ1QiaSAS/PNDBJ50rcOfrHXGrTaq7MKw==}
 
-  hyparquet@1.35.2:
-    resolution: {integrity: sha512-ujMaGyAjBYrwtncVc51/E28vpKoSiAi2Cy6XT6XGb1Ghm2Dn/AIr/za4NOrLz2zMyudS61r9sPHdIbhqzsNr1A==}
+  hyparquet@1.35.3:
+    resolution: {integrity: sha512-iBBq9l7g5oVRDO7y9x0/Sst8/hcH3NSNuJ2lsIiDDasi3eRFsKK89pjv6gDjZSShWsHjdH7MW0HjtqvXZyRWRQ==}
 
   hysnappy@1.1.1:
     resolution: {integrity: sha512-/V9XcN2NtRyWjR4LYMfvnvasVVF8jbT/ej0eofBQjZel91E3D813FQ3mQC6gDSMMTCq/FJh28XHeyqr3I/oBRw==}
@@ -1590,8 +1590,8 @@ packages:
     resolution: {integrity: sha512-C+y9x90UElAddDZmV4qOx9W53B61PO7cIqWz2dQsWlwswuq4mr8NEwytdGKboYbQlGZ3awrkTeNvcZiZNHnQ8A==}
     engines: {node: '>=20'}
 
-  proj4@2.23.0:
-    resolution: {integrity: sha512-vb1Z/dOztEyXg5JC2LgKc2ye+md4qUdwH/RLS0EUUMKzoIsAC2PT1IGKPIDv9qg51p7uONn93qTh9gtfh+GmOQ==}
+  proj4@2.23.1:
+    resolution: {integrity: sha512-NXDU6w5E1+/XY6o54+prra6lKeBJ+Ni145UzFYai8pJDlDkx5iAWDPY+5ArjLmA6Ir4lakhBqcl8eNtD6aOH3g==}
     peerDependencies:
       geotiff: '*'
     peerDependenciesMeta:
@@ -1915,8 +1915,8 @@ packages:
     resolution: {integrity: sha512-0GBwC9WmR8Bm3WYiz3FC391054BsFHZ2gzBVdYj9uj5eIVYzbn/YPYCYW9SWdh9vwnLuzpn1UGwJKiMG4F236w==}
     engines: {node: '>=20'}
 
-  wkt-parser@1.9.0:
-    resolution: {integrity: sha512-0muBykCBpbUgMPqmH+2rlvFlFwwH1kdgIMa0YbaQ/JZAlyWCv8Fa4HFSbEvZs2gYRaqJP/0D8xSI1G7Z4tn0vw==}
+  wkt-parser@1.10.0:
+    resolution: {integrity: sha512-8ctOAuAY/Lvd+Kf5geYuPgGDmMxe1ZWzNjxW56guSO9i5xNqhlBuA1oC3mruAYIS4urcH6L6hVvfCQZAZaaSrw==}
 
   wrap-ansi@7.0.0:
     resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
@@ -1970,11 +1970,11 @@ snapshots:
 
   '@babel/runtime@7.29.10': {}
 
-  '@camptocamp/ogc-client@2.0.2(proj4@2.23.0(geotiff@3.0.5))':
+  '@camptocamp/ogc-client@2.0.2(proj4@2.23.1(geotiff@3.0.5))':
     dependencies:
       '@rgrove/parse-xml': 4.2.3
     optionalDependencies:
-      proj4: 2.23.0(geotiff@3.0.5)
+      proj4: 2.23.1(geotiff@3.0.5)
 
   '@conventional-changelog/git-client@3.2.0(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.3)':
     dependencies:
@@ -2619,7 +2619,7 @@ snapshots:
     dependencies:
       domelementtype: 3.0.0
 
-  dompurify@3.5.1:
+  dompurify@3.5.2:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -2772,7 +2772,7 @@ snapshots:
       fzstd: 0.1.1
       hysnappy: 1.1.1
 
-  hyparquet@1.35.2: {}
+  hyparquet@1.35.3: {}
 
   hysnappy@1.1.1: {}
 
@@ -2836,7 +2836,7 @@ snapshots:
     optionalDependencies:
       canvg: 3.0.11
       core-js: 3.51.0
-      dompurify: 3.5.1
+      dompurify: 3.5.2
       html2canvas: 1.4.1
 
   kdbush@4.1.0: {}
@@ -3111,10 +3111,10 @@ snapshots:
 
   powershell-utils@0.2.1: {}
 
-  proj4@2.23.0(geotiff@3.0.5):
+  proj4@2.23.1(geotiff@3.0.5):
     dependencies:
       mgrs: 1.0.0
-      wkt-parser: 1.9.0
+      wkt-parser: 1.10.0
     optionalDependencies:
       geotiff: 3.0.5
 
@@ -3385,7 +3385,7 @@ snapshots:
     dependencies:
       powershell-utils: 0.2.1
 
-  wkt-parser@1.9.0: {}
+  wkt-parser@1.10.0: {}
 
   wrap-ansi@7.0.0:
     dependencies:
